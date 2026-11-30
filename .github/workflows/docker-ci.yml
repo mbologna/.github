@@ -98,7 +98,10 @@ on:
         type: string
         default: linux/amd64,linux/arm64
       enable_integration_test:
-        description: Run scripts/integration-test.sh after build
+        description: >-
+          Run scripts/integration-test.sh in the linux/amd64 build job, on pull
+          requests too, before the digest is exported. IMAGE_REF names the
+          image just built, loaded into the runner's Docker.
         required: false
         type: boolean
         default: false
@@ -606,17 +609,16 @@ jobs:
           fi
           exit "$status"
 
-      # Runs the image this job just built, from the OCI layout, so a broken
-      # base image or dependency fails here, on the pull request and before a
-      # release is tagged, instead of at deploy time. A failure stops the job
-      # before the digest is exported, so the merge job never tags it.
-      - name: Smoke test
-        if: needs.lint.outputs.build == 'true' && inputs.smoke_cmd != 'none'
+      # Loads the image this job just built, from the OCI layout, into the
+      # runner's Docker for the smoke and integration tests below.
+      - name: Load the image
+        if: >-
+          needs.lint.outputs.build == 'true' &&
+          (inputs.smoke_cmd != 'none' ||
+           (inputs.enable_integration_test && matrix.platform == 'linux/amd64'))
         env:
           LAYOUT: ${{ runner.temp }}/image-oci
           IMAGE_REF: smoke.local/${{ inputs.image_name }}:${{ matrix.cache_scope }}
-          SMOKE_CMD: ${{ inputs.smoke_cmd }}
-          DOCS: https://github.com/mbologna/.github#docker-ciyml
         run: |
           set -euo pipefail
           # Only a recent docker load reads a bare OCI layout (the arm64
@@ -636,6 +638,19 @@ jobs:
               Layers: [.layers[].digest | "blobs/" + sub(":"; "/")]
             }]' "$manifest" > "${archive}/manifest.json"
           tar -cf - -C "$LAYOUT" oci-layout index.json blobs -C "$archive" manifest.json | docker load
+
+      # Runs the image loaded above, so a broken base image or dependency
+      # fails here, on the pull request and before a release is tagged,
+      # instead of at deploy time. A failure stops the job before the digest
+      # is exported, so the merge job never tags it.
+      - name: Smoke test
+        if: needs.lint.outputs.build == 'true' && inputs.smoke_cmd != 'none'
+        env:
+          IMAGE_REF: smoke.local/${{ inputs.image_name }}:${{ matrix.cache_scope }}
+          SMOKE_CMD: ${{ inputs.smoke_cmd }}
+          DOCS: https://github.com/mbologna/.github#docker-ciyml
+        run: |
+          set -euo pipefail
           ref=$IMAGE_REF
           if [ -n "$SMOKE_CMD" ]; then
             echo "Smoke test: sh -c '${SMOKE_CMD}' in the image"
@@ -659,6 +674,18 @@ jobs:
             exit 1
           fi
           echo "::warning title=Smoke test::The image's entrypoint with --help ${why}. Not a failure: set smoke_cmd to a command that exits 0 when the image works, or to none (${DOCS})."
+
+      # The repository's own test, with IMAGE_REF naming the image loaded
+      # above. It runs here, before the digest is exported, so pull requests
+      # get it too and a release that fails it is never tagged. On the amd64
+      # runner only: one run per call, as when it ran after the merge job.
+      - name: Integration test
+        if: >-
+          needs.lint.outputs.build == 'true' &&
+          inputs.enable_integration_test && matrix.platform == 'linux/amd64'
+        env:
+          IMAGE_REF: smoke.local/${{ inputs.image_name }}:${{ matrix.cache_scope }}
+        run: bash scripts/integration-test.sh
 
       - name: Export digest
         if: needs.lint.outputs.push == 'true'
@@ -980,36 +1007,10 @@ jobs:
             exit 1
           done
 
-  integration-test:
-    name: Integration Tests
-    runs-on: ubuntu-26.04
-    needs: merge
-    if: inputs.enable_integration_test && needs.merge.result == 'success'
-    permissions:
-      contents: read
-      packages: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-
-      - name: Login to GHCR
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Run integration tests
-        env:
-          IMAGE_REF: ghcr.io/${{ github.repository_owner }}/${{ inputs.image_name }}@${{ needs.merge.outputs.digest }}
-          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
-        run: bash scripts/integration-test.sh
-
   cleanup:
     name: Cleanup old package versions
     runs-on: ubuntu-26.04
-    needs: [scan-trivy, sign, integration-test]
+    needs: [scan-trivy, sign]
     if: |
       always() &&
       needs.scan-trivy.result == 'success'
