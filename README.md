@@ -339,6 +339,10 @@ uv only, with `uv sync --locked`, so a stale `uv.lock` fails. Inputs:
 ships), `coverage_fail_under`, `enable_codecov` (default `true`),
 `pip_audit_version` (tracked by Renovate; callers leave it).
 
+In a private repository, which pays for its Actions minutes a whole minute
+per job, the two run as one job, `Lint and test`, and `Lint` is skipped. A
+scheduled run, whose payload names no repository, keeps both.
+
 The coverage gate: pytest runs with `--cov`, and fails below
 `coverage_fail_under` percent of total coverage. Empty (the default) leaves
 the threshold to the project's coverage config, `fail_under` under
