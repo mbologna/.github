@@ -231,7 +231,7 @@ require, so job names don't change.
 
 Lint (hadolint, yamllint), a native per-platform build (`Build (linux/amd64)`,
 `Build (linux/arm64)`) that ends with the image policy check, a smoke
-test and, on amd64, an optional integration test, then the multi-arch
+test and an optional integration test, then the multi-arch
 manifest, SBOM, Trivy, cosign and GHCR cleanup. Optionally runs `auto-release.yml`
 and `gcp-deploy.yml` as nested jobs.
 
@@ -280,7 +280,7 @@ versions.) `smoke_cmd` decides what runs:
 | `push_to_dockerhub` | `false` | Also push to Docker Hub (`DOCKER_USERNAME`, `DOCKER_PASSWORD`) |
 | `enable_cosign` | `true` | Sign the images (never in a private repository) |
 | `platforms` | `linux/amd64,linux/arm64` | Platforms to build, each on a native runner; `linux/amd64` is required |
-| `enable_integration_test` | `false` | Run `scripts/integration-test.sh` in the amd64 build job, on pull requests too, with `IMAGE_REF` naming the image just built |
+| `enable_integration_test` | `false` | Run `scripts/integration-test.sh` in each platform's build job, on pull requests too, with `IMAGE_REF` naming the image just built |
 | `yamllint_paths` | `.github/workflows/` | Paths for yamllint |
 | `deploy_type` | empty | `service` or `job`: deploy the image just pushed, by digest, to Cloud Run after a push or manual run on the default branch that pushed an image; empty deploys nothing |
 | `deploy_name` | `image_name` | Cloud Run service or job |
