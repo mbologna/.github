@@ -1,8 +1,9 @@
 name: Python CI
 
 # uv only: every caller has a pyproject.toml and a uv.lock. The steps match
-# the GitLab python-test component: uv sync --locked, ruff check, ruff
-# format --check, pytest, then pip-audit on the runtime dependencies.
+# the GitLab python-test component: no merge conflict markers, uv sync
+# --locked, ruff check, ruff format --check, pytest, then pip-audit on the
+# runtime dependencies.
 
 on:
   workflow_call:
@@ -44,6 +45,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+
+      # Renovate's copier manager commits a template update's conflicts as
+      # inline markers, and a file nothing parses (.gitignore, a pre-commit
+      # config) passes every other check with them. Only the start and end
+      # markers: a bare ======= is also a Markdown and reStructuredText rule.
+      - name: No merge conflict markers
+        run: |
+          if git grep -nE '^(<<<<<<<|>>>>>>>)( |$)'; then
+            echo "::error::Merge conflict markers found (above): resolve them."
+            exit 1
+          fi
 
       - name: Set up uv
         uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3

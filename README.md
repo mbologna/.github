@@ -331,7 +331,7 @@ Secrets: `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_SERVICE_ACCOUNT`.
 
 ### python-ci.yml
 
-`Lint` (`ruff check`, `ruff format --check`) and `Test` (pytest, then
+`Lint` (no merge conflict markers, `ruff check`, `ruff format --check`) and `Test` (pytest, then
 pip-audit on the locked runtime dependencies:
 `uv export --frozen --no-dev --no-emit-project --no-hashes --format requirements-txt | uvx pip-audit==<pin> -r /dev/stdin --no-deps --disable-pip`).
 uv only, with `uv sync --locked`, so a stale `uv.lock` fails. Inputs:
