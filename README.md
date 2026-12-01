@@ -241,7 +241,9 @@ no code scanning for private repositories to take the SARIF. Cosign signs
 nothing, because a keyless signature records the repository and workflow
 names in the public Rekor log. Builds there use the account's Actions
 minutes: `platforms: linux/amd64` halves them for an image that runs only on
-amd64 hosts, and its ruleset then requires only `Build (linux/amd64)`.
+amd64 hosts. With no rulesets to satisfy (GitHub Free has none for private
+repositories), a build job with nothing to build is skipped there rather than
+run empty, which would bill a minute.
 
 The smoke test runs each platform's image right after the image policy
 check, loaded from the same OCI layout, with no network and a 120-second
@@ -299,10 +301,11 @@ a schedule the caller's `strategy`. The calling job grants `contents: write`
 and `actions: write`; the caller lists `workflow_dispatch` in its `on:`.
 
 Its `preview` job runs `auto-release plan` with the caller's `strategy` on
-pull requests and on pushes to the default branch, and writes the next version
-and its notes, or "No release due", to the job summary: on a pull request as
-if it merged now, on a push as the branch stands. It needs only
-`contents: read`.
+pull requests, and writes the next version and its notes, or "No release
+due", to the job summary, as if the pull request merged now. It needs only
+`contents: read`. A push to the default branch runs the same step at the end
+of the release job, after any release, as the branch stands: that job runs on
+every push anyway, and a second job would bill another minute.
 Its summary lists two releases it can't foresee. auto-release measures the
 last tag's age when it runs, so a maintenance release (`conventional`) or a
 fresh rebuild that only becomes due by the scheduled run shows up on that run
@@ -338,6 +341,10 @@ uv only, with `uv sync --locked`, so a stale `uv.lock` fails. Inputs:
 `python_version` (default `3.15`; callers set the Python their Dockerfile
 ships), `coverage_fail_under`, `enable_codecov` (default `true`),
 `pip_audit_version` (tracked by Renovate; callers leave it).
+
+In a private repository, which pays for its Actions minutes a whole minute
+per job, the two run as one job, `Lint and test`, and `Lint` is skipped. A
+scheduled run, whose payload names no repository, keeps both.
 
 The coverage gate: pytest runs with `--cov`, and fails below
 `coverage_fail_under` percent of total coverage. Empty (the default) leaves

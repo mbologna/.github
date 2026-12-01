@@ -368,9 +368,13 @@ jobs:
     name: Build (${{ matrix.platform }})
     runs-on: ${{ matrix.runner }}
     needs: lint
-    # No job-level if: a skipped matrix job reports as "Build (${{ matrix.platform }})"
-    # and never as the per-platform checks rulesets require, which blocked every PR
-    # that skip_paths skipped. The job always runs and skips its steps instead.
+    # A skipped matrix job reports as "Build (${{ matrix.platform }})" and never
+    # as the per-platform checks rulesets require, which blocked every PR that
+    # skip_paths skipped, so in a public repository the job always runs and skips
+    # its steps instead. A private repository has no rulesets (GitHub Free) and
+    # pays a whole minute for that empty job, on every branch push of a
+    # publish: release caller: there the job is skipped.
+    if: needs.lint.outputs.build == 'true' || needs.lint.outputs.private != 'true'
     permissions:
       contents: read
       packages: write

@@ -35,9 +35,15 @@ on:
         type: string
         default: "2.10.1"
 
+# A private repository pays for its Actions minutes, and every job bills at
+# least a whole one, so there the Test job lints too and the Lint job is
+# skipped: one job instead of two. Public repositories keep both, the names
+# their rulesets require. A schedule's payload carries no repository, so a
+# scheduled run takes the public path.
 jobs:
   lint:
     name: Lint
+    if: github.event.repository.private != true
     runs-on: ubuntu-26.04
     permissions:
       contents: read
@@ -77,9 +83,10 @@ jobs:
           uv run --locked ruff format --check .
 
   test:
-    name: Test
+    name: ${{ github.event.repository.private && 'Lint and test' || 'Test' }}
     runs-on: ubuntu-26.04
     needs: lint
+    if: ${{ !cancelled() && (needs.lint.result == 'success' || needs.lint.result == 'skipped') }}
     permissions:
       contents: read
     steps:
@@ -98,6 +105,13 @@ jobs:
 
       - name: Install dependencies
         run: uv sync --locked
+
+      # The Lint job's checks, in a private repository (see jobs: above).
+      - name: Lint
+        if: github.event.repository.private
+        run: |
+          uv run --locked ruff check .
+          uv run --locked ruff format --check .
 
       # Known vulnerabilities in what the image ships: the locked runtime
       # dependencies, without the dev group. --no-deps and --disable-pip
