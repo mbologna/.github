@@ -159,22 +159,61 @@ jobs:
           echo "strategy: $strategy (event $EVENT, caller's $STRATEGY)"
           AUTO_RELEASE_STRATEGY=$strategy auto-release release
 
+      # A push previews here, after its release, instead of in the preview
+      # job: this job runs on every push to the default branch anyway, and a
+      # second job billed another whole minute of a private repository's
+      # Actions minutes. The preview job keeps pull requests.
+      - &preview
+        name: Preview
+        # Shared with the preview job (*preview): this job never runs on a
+        # pull request, and that one runs only on pull requests.
+        if: ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'pull_request') }}
+        env:
+          EVENT: ${{ github.event_name }}
+          STRATEGY: ${{ inputs.strategy }}
+          HAS_IMAGES: ${{ inputs.image != '' || inputs.images != '' }}
+          AUTO_RELEASE_BASE_IMAGE_PATTERN: ${{ inputs.base_image_pattern }}
+          AUTO_RELEASE_METADATA_CMD: ${{ inputs.metadata_command }}
+          GITHUB_TOKEN: ${{ github.token }}
+          # Git reads the token from this step's environment for its fetch from origin,
+          # so the checkout stores no credentials in .git/config.
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: credential.${{ github.server_url }}.helper
+          GIT_CONFIG_VALUE_0: '!f() { echo username=x-access-token; echo "password=${GITHUB_TOKEN}"; }; f'
+        # The fetch reads a tag the release step just pushed, so a push that
+        # released a CVE fix previews from it.
+        run: |
+          git -c safe.directory="$PWD" fetch --quiet --tags origin
+          scheduled=$STRATEGY
+          if [ "$scheduled" = docker ]; then scheduled=conventional; fi
+          {
+            if [ "$EVENT" = pull_request ]; then
+              printf 'What the next scheduled run (%s) releases if this pull request merges now.\n\n' "$scheduled"
+            else
+              printf 'What the next scheduled run (%s) releases as this branch stands.\n\n' "$scheduled"
+            fi
+            if [ "$scheduled" = conventional ]; then
+              printf 'Not shown: a maintenance release (only dependency updates) that becomes due once the last tag is old enough by that run.\n\n'
+            fi
+            if [ "$HAS_IMAGES" = true ]; then
+              printf 'Not shown: a fresh rebuild that becomes due by that run. Images are not scanned here; a push to the default branch releases one that is due now.\n\n'
+            fi
+          } >>"$GITHUB_STEP_SUMMARY"
+          AUTO_RELEASE_STRATEGY=$scheduled auto-release plan
+          grep -q '^## Next release' "$GITHUB_STEP_SUMMARY" ||
+            printf 'No release due.\n' >>"$GITHUB_STEP_SUMMARY"
+
   # What the next scheduled run would release, in the job summary: on a pull
-  # request as if it merged now, on a push to the default branch as the
-  # branch stands. It runs after the release job, so a push that released a
-  # CVE fix previews from the new tag. It only plans: no tag, no Release, and
-  # no image scan. auto-release measures the last tag's age at the time it
-  # runs, so a maintenance release or fresh rebuild that only becomes due by
-  # the scheduled run isn't shown; a fresh rebuild due now is the push's own
-  # release job's to cut.
+  # request as if it merged now, here, and on a push to the default branch as
+  # the branch stands, in the release job's Preview step (the same step, after
+  # the release, so a push that released a CVE fix previews from the new
+  # tag). It only plans: no tag, no Release, and no image scan. auto-release
+  # measures the last tag's age at the time it runs, so a maintenance release
+  # or fresh rebuild that only becomes due by the scheduled run isn't shown; a
+  # fresh rebuild due now is the push's own release job's to cut.
   preview:
     name: Release preview (${{ inputs.strategy }})
-    needs: auto-release
-    if: >-
-      !cancelled() &&
-      (github.event_name == 'pull_request' ||
-      (github.event_name == 'push' &&
-      github.ref == format('refs/heads/{0}', github.event.repository.default_branch)))
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-26.04
     permissions:
       contents: read
@@ -199,35 +238,4 @@ jobs:
           git -c safe.directory="$PWD" -c user.name=auto-release -c user.email=auto-release@localhost \
             commit --amend --quiet --allow-empty -m "Merge pull request #$PR_NUMBER from $HEAD_LABEL"
 
-      - name: Preview
-        env:
-          EVENT: ${{ github.event_name }}
-          STRATEGY: ${{ inputs.strategy }}
-          HAS_IMAGES: ${{ inputs.image != '' || inputs.images != '' }}
-          AUTO_RELEASE_BASE_IMAGE_PATTERN: ${{ inputs.base_image_pattern }}
-          AUTO_RELEASE_METADATA_CMD: ${{ inputs.metadata_command }}
-          GITHUB_TOKEN: ${{ github.token }}
-          # Git reads the token from this step's environment for its fetch from origin,
-          # so the checkout stores no credentials in .git/config.
-          GIT_CONFIG_COUNT: "1"
-          GIT_CONFIG_KEY_0: credential.${{ github.server_url }}.helper
-          GIT_CONFIG_VALUE_0: '!f() { echo username=x-access-token; echo "password=${GITHUB_TOKEN}"; }; f'
-        run: |
-          scheduled=$STRATEGY
-          if [ "$scheduled" = docker ]; then scheduled=conventional; fi
-          {
-            if [ "$EVENT" = pull_request ]; then
-              printf 'What the next scheduled run (%s) releases if this pull request merges now.\n\n' "$scheduled"
-            else
-              printf 'What the next scheduled run (%s) releases as this branch stands.\n\n' "$scheduled"
-            fi
-            if [ "$scheduled" = conventional ]; then
-              printf 'Not shown: a maintenance release (only dependency updates) that becomes due once the last tag is old enough by that run.\n\n'
-            fi
-            if [ "$HAS_IMAGES" = true ]; then
-              printf 'Not shown: a fresh rebuild that becomes due by that run. Images are not scanned here; a push to the default branch releases one that is due now.\n\n'
-            fi
-          } >>"$GITHUB_STEP_SUMMARY"
-          AUTO_RELEASE_STRATEGY=$scheduled auto-release plan
-          grep -q '^## Next release' "$GITHUB_STEP_SUMMARY" ||
-            printf 'No release due.\n' >>"$GITHUB_STEP_SUMMARY"
+      - *preview

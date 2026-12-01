@@ -301,10 +301,11 @@ a schedule the caller's `strategy`. The calling job grants `contents: write`
 and `actions: write`; the caller lists `workflow_dispatch` in its `on:`.
 
 Its `preview` job runs `auto-release plan` with the caller's `strategy` on
-pull requests and on pushes to the default branch, and writes the next version
-and its notes, or "No release due", to the job summary: on a pull request as
-if it merged now, on a push as the branch stands. It needs only
-`contents: read`.
+pull requests, and writes the next version and its notes, or "No release
+due", to the job summary, as if the pull request merged now. It needs only
+`contents: read`. A push to the default branch runs the same step at the end
+of the release job, after any release, as the branch stands: that job runs on
+every push anyway, and a second job would bill another minute.
 Its summary lists two releases it can't foresee. auto-release measures the
 last tag's age when it runs, so a maintenance release (`conventional`) or a
 fresh rebuild that only becomes due by the scheduled run shows up on that run
