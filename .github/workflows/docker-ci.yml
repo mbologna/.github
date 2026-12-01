@@ -99,7 +99,7 @@ on:
         default: linux/amd64,linux/arm64
       enable_integration_test:
         description: >-
-          Run scripts/integration-test.sh in the linux/amd64 build job, on pull
+          Run scripts/integration-test.sh in each platform's build job, on pull
           requests too, before the digest is exported. IMAGE_REF names the
           image just built, loaded into the runner's Docker.
         required: false
@@ -614,8 +614,7 @@ jobs:
       - name: Load the image
         if: >-
           needs.lint.outputs.build == 'true' &&
-          (inputs.smoke_cmd != 'none' ||
-           (inputs.enable_integration_test && matrix.platform == 'linux/amd64'))
+          (inputs.smoke_cmd != 'none' || inputs.enable_integration_test)
         env:
           LAYOUT: ${{ runner.temp }}/image-oci
           IMAGE_REF: smoke.local/${{ inputs.image_name }}:${{ matrix.cache_scope }}
@@ -677,12 +676,11 @@ jobs:
 
       # The repository's own test, with IMAGE_REF naming the image loaded
       # above. It runs here, before the digest is exported, so pull requests
-      # get it too and a release that fails it is never tagged. On the amd64
-      # runner only: one run per call, as when it ran after the merge job.
+      # get it too and a release that fails it is never tagged. Each platform
+      # tests its own image on its native runner, so an arm64-only break
+      # (a wrong-arch download, a missing library) fails too.
       - name: Integration test
-        if: >-
-          needs.lint.outputs.build == 'true' &&
-          inputs.enable_integration_test && matrix.platform == 'linux/amd64'
+        if: needs.lint.outputs.build == 'true' && inputs.enable_integration_test
         env:
           IMAGE_REF: smoke.local/${{ inputs.image_name }}:${{ matrix.cache_scope }}
         run: bash scripts/integration-test.sh
