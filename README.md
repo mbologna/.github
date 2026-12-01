@@ -232,7 +232,7 @@ require, so job names don't change.
 Lint (hadolint, yamllint), a native per-platform build (`Build (linux/amd64)`,
 `Build (linux/arm64)`) that ends with the image policy check, a smoke
 test and an optional integration test, then the multi-arch
-manifest, SBOM, Trivy, cosign and GHCR cleanup. Optionally runs `auto-release.yml`
+manifest, SBOM, Trivy, cosign, the Docker Hub description and GHCR cleanup. Optionally runs `auto-release.yml`
 and `gcp-deploy.yml` as nested jobs.
 
 In a private repository, the image is private on GHCR too, and two steps
@@ -278,6 +278,7 @@ versions.) `smoke_cmd` decides what runs:
 | `version_command` | empty | Command run in the image that prints a version to tag |
 | `extra_tags` | empty | Extra docker/metadata-action tag rules |
 | `push_to_dockerhub` | `false` | Also push to Docker Hub (`DOCKER_USERNAME`, `DOCKER_PASSWORD`) |
+| `dockerhub_short_description` | repository description, if at most 100 bytes | Docker Hub's short description; with `push_to_dockerhub`, every push also copies `README.md` there (the token needs the read/write/delete scope) |
 | `enable_cosign` | `true` | Sign the images (never in a private repository) |
 | `platforms` | `linux/amd64,linux/arm64` | Platforms to build, each on a native runner; `linux/amd64` is required |
 | `enable_integration_test` | `false` | Run `scripts/integration-test.sh` in each platform's build job, on pull requests too, with `IMAGE_REF` naming the image just built |

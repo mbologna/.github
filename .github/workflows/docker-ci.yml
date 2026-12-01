@@ -79,6 +79,16 @@ on:
         required: false
         type: boolean
         default: false
+      dockerhub_short_description:
+        description: >-
+          Docker Hub's short description, at most 100 bytes (Docker Hub's
+          limit). Empty takes the GitHub repository description when it fits,
+          and otherwise leaves Docker Hub's as it is. With push_to_dockerhub,
+          every build that pushes also copies README.md there as the full
+          description.
+        required: false
+        type: string
+        default: ""
       enable_cosign:
         description: >-
           Sign images with Cosign (keyless / OIDC). A private repository is never
@@ -1004,6 +1014,57 @@ jobs:
             done
             exit 1
           done
+
+  # Docker Hub shows its own description and README, which nothing else
+  # keeps in step with the repository: copy them on every push there. The
+  # token needs Docker Hub's read/write/delete scope; one without it only
+  # warns, so a release isn't failed by its description.
+  dockerhub-description:
+    name: Docker Hub description
+    runs-on: ubuntu-26.04
+    needs: [lint, merge]
+    if: inputs.push_to_dockerhub && needs.lint.outputs.private != 'true' && needs.merge.result == 'success'
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Short description
+        id: short
+        env:
+          INPUT: ${{ inputs.dockerhub_short_description }}
+          REPO_DESCRIPTION: ${{ github.event.repository.description }}
+        run: |
+          set -euo pipefail
+          text=${INPUT:-$REPO_DESCRIPTION}
+          if [ "$(printf '%s' "$text" | wc -c)" -gt 100 ]; then
+            if [ -n "$INPUT" ]; then
+              echo "::error title=Docker Hub description::dockerhub_short_description is longer than Docker Hub's 100 bytes."
+              exit 1
+            fi
+            echo "::warning title=Docker Hub description::The repository description is longer than Docker Hub's 100 bytes: set dockerhub_short_description. Docker Hub keeps its short description."
+            text=""
+          fi
+          echo "text=${text}" >> "$GITHUB_OUTPUT"
+
+      - name: Update Docker Hub
+        id: update
+        continue-on-error: true
+        uses: peter-evans/dockerhub-description@1b9a80c056b620d92cedb9d9b5a223409c68ddfa # v5.0.0
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+          repository: ${{ secrets.DOCKER_USERNAME }}/${{ inputs.image_name }}
+          short-description: ${{ steps.short.outputs.text }}
+          readme-filepath: ./README.md
+          # README links like (Dockerfile) point at the repository
+          enable-url-completion: true
+
+      - name: Report a failed update
+        if: steps.update.outcome == 'failure'
+        run: echo "::warning title=Docker Hub description::Docker Hub refused the update; DOCKER_PASSWORD needs a token with the read/write/delete scope."
 
   cleanup:
     name: Cleanup old package versions
