@@ -241,7 +241,9 @@ no code scanning for private repositories to take the SARIF. Cosign signs
 nothing, because a keyless signature records the repository and workflow
 names in the public Rekor log. Builds there use the account's Actions
 minutes: `platforms: linux/amd64` halves them for an image that runs only on
-amd64 hosts, and its ruleset then requires only `Build (linux/amd64)`.
+amd64 hosts. With no rulesets to satisfy (GitHub Free has none for private
+repositories), a build job with nothing to build is skipped there rather than
+run empty, which would bill a minute.
 
 The smoke test runs each platform's image right after the image policy
 check, loaded from the same OCI layout, with no network and a 120-second
