@@ -13,6 +13,13 @@ commit SHA and Renovate moves the pins; the Renovate preset is read from `main`.
   repository. A change to how auto-release, `docker-ci.yml` or the ci-templates
   components form or order tags must keep it true.
 
+## CI minutes
+
+Only public GitHub repositories have free CI. Private GitHub repositories and every GitLab
+project are metered: no manual out-of-band releases there, one pull request per task, no
+duplicate post-merge runs. The rule and the private-caller pattern are in
+[README.md, auto-release.yml](README.md#auto-releaseyml).
+
 ## Public text
 
 This repository is public. Its files, commit messages and pull request text name only public

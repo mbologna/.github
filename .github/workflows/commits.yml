@@ -7,9 +7,11 @@ name: Commits
 # Pull requests merge with a merge commit, so their commits land on the
 # default branch as they are, and auto-release reads their subjects for the
 # version bump and the release notes. Callers run it from their own
-# commits.yml on `pull_request`. The private repositories, which
-# GitHub Free gives no rulesets, also run it on `push` to main: there it
-# reports a commit that reached main without a pull request, and can't block.
+# commits.yml on `pull_request`. A private repository, which GitHub Free
+# gives no rulesets, may also run it on `push` to main to report a commit
+# that reached main without a pull request (it can't block one); it then
+# skips the push of a pull request's merge, whose commits the pull request
+# already checked, since every job costs a private repository a minute.
 #
 # The action is pinned like any other: a rule change reaches the callers once
 # this pin moves, and then theirs.

@@ -243,7 +243,11 @@ names in the public Rekor log. Builds there use the account's Actions
 minutes: `platforms: linux/amd64` halves them for an image that runs only on
 amd64 hosts. With no rulesets to satisfy (GitHub Free has none for private
 repositories), a build job with nothing to build is skipped there rather than
-run empty, which would bill a minute.
+run empty, which would bill a minute. For the same reason a private release
+build scans with Trivy and cleans up GHCR as the last steps of the merge job
+(`Merge multi-arch manifest`), not in `Security Scan (trivy)` and `Cleanup old
+package versions`: two jobs fewer per release. Public repositories keep those
+jobs, whose names their rulesets require.
 
 The smoke test runs each platform's image right after the image policy
 check, loaded from the same OCI layout, with no network and a 120-second
@@ -292,6 +296,27 @@ versions.) `smoke_cmd` decides what runs:
 Output: `digest`, the multi-arch digest (empty when nothing was pushed).
 
 ### auto-release.yml
+
+**CI minutes decide when to release out of band.** Standard runners are free
+and unlimited only in public GitHub repositories. Private GitHub repositories
+share the account's included minutes (about 2,000 Linux minutes a month on
+GitHub Free, every job billed as at least a whole minute), and every GitLab
+project, public ones included, shares the namespace's 400 compute minutes. In
+a public GitHub repository an out-of-band release costs nothing; in a metered
+one:
+
+- no manual out-of-band release (a manual run after a merge, "Run now" on the
+  release schedule): releases come from the weekly schedule. The automatic
+  security release on a push stays.
+- one pull request per task, its commits pushed together;
+- no second run of the pull request's checks on its merge: a private caller
+  skips its `python` and `docker` jobs on the push of a merge commit
+  (`Merge pull request #`) and on the schedule, and gives `auto-release` an
+  `if` that accepts skipped needs, for example
+  `!cancelled() && !contains(needs.*.result, 'failure')`. A reusable-workflow
+  call whose jobs are all skipped reports `skipped`, and a dependent job
+  without such an `if` is skipped too, which would drop the security release
+  on that push. A release's tag build still runs the tests.
 
 Runs the [auto-release](https://github.com/mbologna/auto-release) image: tags
 the next version and publishes its Release. Its release job gates itself: it
