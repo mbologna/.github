@@ -20,7 +20,7 @@ GitLab:
 
 | Event | What runs |
 |---|---|
-| Pull request | Commit check: commitlint over every commit, and no `fixup!` commits (pull requests merge with a merge commit, so the commits land as they are and auto-release reads their subjects). Language tests: lint, format check, tests, and an audit of the runtime dependencies. Image build without push, the image policy check and the smoke test, unless every changed file matches `skip_paths`. hadolint when the Dockerfile changed. Release preview: what the next scheduled auto-release would tag if the pull request merged now, in the job summary. |
+| Pull request | Commit check: commitlint over every commit, and no `fixup!` commits (pull requests merge with a merge commit, so the commits land as they are and auto-release reads their subjects). Language tests: lint, format check, tests, and an audit of the runtime dependencies. Image build without push, the image policy check and the smoke test, unless every changed file matches `skip_paths`. hadolint when the Dockerfile changed. Release preview (public repositories): what the next scheduled auto-release would tag if the pull request merged now, in the job summary. |
 | Push to the default branch | Security check only: auto-release's `security` strategy releases a CVE fix at once, including a fresh rebuild when the last release is a week old and its image has fixable findings in packages it installs on top of its base. Nothing is built, except with `publish: push` (the Cloud Run repositories, which deploy every push that changes the image). Release preview: what the next scheduled auto-release would tag as the branch stands, in the job summary. |
 | Monday 06:00 UTC schedule | Conventional release: auto-release tags `vX.Y.Z` when a `feat`, `fix`, `perf`, `revert` or breaking commit landed since the last tag, or a fresh rebuild is due. Nothing is built or linted, with either `publish` mode: the tag it creates builds. |
 | Release tag `vX.Y.Z` (or `vX.Y.Z+<metadata>`, [VERSIONING.md](VERSIONING.md)) | Build, the image policy check and the smoke test; push `X.Y.Z`, `X.Y` and `latest`, then a Trivy report (fixable HIGH and CRITICAL findings; a report, not a gate) and a cosign keyless signature. |
@@ -330,7 +330,10 @@ pull requests, and writes the next version and its notes, or "No release
 due", to the job summary, as if the pull request merged now. It needs only
 `contents: read`. A push to the default branch runs the same step at the end
 of the release job, after any release, as the branch stands: that job runs on
-every push anyway, and a second job would bill another minute.
+every push anyway, and a second job would bill another minute. In a private
+repository the pull request preview is skipped, for the same reason: its
+whole-minute job on every pull request adds up, and the push's step shows the
+same plan once the pull request merges.
 Its summary lists two releases it can't foresee. auto-release measures the
 last tag's age when it runs, so a maintenance release (`conventional`) or a
 fresh rebuild that only becomes due by the scheduled run shows up on that run
