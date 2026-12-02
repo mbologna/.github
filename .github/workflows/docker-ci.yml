@@ -877,6 +877,8 @@ jobs:
             "${IMAGE}:sha-${SHORT_SHA}" \
             --format '{{json .Manifest}}' | jq -r '.digest')
           echo "digest=${DIGEST}" >> "$GITHUB_OUTPUT"
+          # the Run Trivy step reads it here and in the scan-trivy job
+          echo "IMAGE_DIGEST=${DIGEST}" >> "$GITHUB_ENV"
 
       # Retried once: the action downloads syft from github.com first, and a 504
       # there failed the job after the tags were already pushed, skipping the
@@ -902,28 +904,26 @@ jobs:
           format: cyclonedx-json
           artifact-name: sbom-${{ inputs.image_name }}.cyclonedx.json
 
-  scan-trivy:
-    name: Security Scan (trivy)
-    runs-on: ubuntu-26.04
-    needs: [lint, merge]
-    # merge runs only when the build pushed (see lint's plan step).
-    if: needs.merge.result == 'success'
-    permissions:
-      security-events: write
-      contents: read
-      # A private repository's image is private on GHCR too: Trivy pulls it
-      # with this job's token (anonymous pulls work only for public images).
-      packages: read
-    steps:
+      # A private repository pays for its Actions minutes, a whole one per
+      # job, and has no rulesets to require the scan-trivy and cleanup check
+      # names: there the scan and the cleanup are the next steps of this job
+      # instead of two jobs of their own. The steps are shared with those
+      # jobs (YAML anchors, defined here because they come first), so both
+      # paths scan and clean up the same way. Public repositories keep the
+      # jobs: their names are required checks.
       # A private repository on GitHub Free has no code scanning to take the
       # SARIF: there the report is a table in the job summary.
-      - name: Run Trivy
+      - &trivy
+        name: Run Trivy
+        id: trivy
+        # SHARED_STEPS_JOB: set by the jobs that alias these steps
+        if: env.SHARED_STEPS_JOB == 'scan-trivy' || needs.lint.outputs.private == 'true'
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         env:
           TRIVY_USERNAME: ${{ github.actor }}
           TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
         with:
-          image-ref: ghcr.io/${{ github.repository_owner }}/${{ inputs.image_name }}@${{ needs.merge.outputs.digest }}
+          image-ref: ghcr.io/${{ github.repository_owner }}/${{ inputs.image_name }}@${{ env.IMAGE_DIGEST }}
           format: ${{ needs.lint.outputs.private == 'true' && 'table' || 'sarif' }}
           output: ${{ needs.lint.outputs.private == 'true' && 'trivy-results.txt' || 'trivy-results.sarif' }}
           # The filter of the whole pipeline (auto-release's base-image check,
@@ -934,7 +934,8 @@ jobs:
           severity: CRITICAL,HIGH
           timeout: 10m
 
-      - name: Trivy report in the job summary
+      - &trivy-summary
+        name: Trivy report in the job summary
         if: always() && hashFiles('trivy-results.txt') != ''
         run: |
           {
@@ -943,6 +944,64 @@ jobs:
             cat trivy-results.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # In the cleanup job, after a successful scan (its job-level if); here,
+      # in a private repository, after this job's own scan step succeeded.
+      - &cleanup
+        name: Delete untagged and old versions
+        if: env.SHARED_STEPS_JOB == 'cleanup' || needs.lint.outputs.private == 'true'
+        uses: dataaxiom/ghcr-cleanup-action@d52806a0dc70b430571a37da1fde39733ffd640f # v1.2.2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          # use-regex (below) makes exclude-tags ONE regex (not a comma list),
+          # which must pass the action's safe-regex2 check: no nested
+          # quantifiers. package stays the plain name: the action logs in to
+          # the registry with it, and an anchored ^name$ failed that login.
+          # Image names here have no regex metacharacters. A comma list
+          # cleans the legacy names too.
+          package: ${{ inputs.legacy_image_names && format('{0},{1}', inputs.image_name, inputs.legacy_image_names) || inputs.image_name }}
+          keep-n-tagged: 5
+          delete-untagged: true
+          # Concurrent runs push untagged per-arch digests that their merge job
+          # only tags minutes later; without an age floor this cleanup deleted
+          # them mid-run ("<image>@sha256:...: not found" on Renovate branches of
+          # thelounge-digest and toggl-insights, 2026-10). Applies to every rule.
+          older-than: 1 day
+          delete-ghost-images: true
+          delete-partial-images: true
+          # Release tags (1.0.0, v2.3, 3006, 4.5.2-rc1) are what consumers pin as
+          # tag@digest, so never delete them. With only latest,main excluded,
+          # keep-n-tagged counted every sha-*/branch tag, and a busy day of main
+          # pushes deleted backup-monitor's 1.0.0 image while a cluster still
+          # pinned it (2026-10-22). No main/master: images get no branch tags,
+          # and excluding them kept old main-tagged versions forever.
+          # cleanup_keep_tags adds the caller's own exclusions. The whole value
+          # is one format(): a literal "$" right before "${{" is swallowed by
+          # the expression syntax, which dropped the last rule's anchor.
+          exclude-tags: >-
+            ${{ format('^latest$|^v?[0-9][0-9.]*$|^v?[0-9][0-9.]*-[0-9A-Za-z.]+${0}', inputs.cleanup_keep_tags && format('|{0}', inputs.cleanup_keep_tags) || '') }}
+          use-regex: true
+          # Signatures, attestations and SBOM referrers (sha256-<digest> tags)
+          # whose image is gone: deleting an image left them behind.
+          delete-orphaned-images: true
+
+  scan-trivy:
+    name: Security Scan (trivy)
+    runs-on: ubuntu-26.04
+    needs: [lint, merge]
+    # merge runs only when the build pushed (see lint's plan step). A private
+    # repository scans in the merge job instead (see its Run Trivy step).
+    if: needs.merge.result == 'success' && needs.lint.outputs.private != 'true'
+    permissions:
+      security-events: write
+      contents: read
+      packages: read
+    env:
+      SHARED_STEPS_JOB: scan-trivy
+      IMAGE_DIGEST: ${{ needs.merge.outputs.digest }}
+    steps:
+      - *trivy
+      - *trivy-summary
 
       - name: Upload Trivy SARIF
         if: always() && hashFiles('trivy-results.sarif') != ''
@@ -1073,48 +1132,19 @@ jobs:
   cleanup:
     name: Cleanup old package versions
     runs-on: ubuntu-26.04
-    needs: [scan-trivy, sign]
+    # lint only for the shared step's condition; always() below ignores it
+    needs: [lint, scan-trivy, sign]
+    # scan-trivy runs only in a public repository; a private one cleans up
+    # in the merge job.
     if: |
       always() &&
       needs.scan-trivy.result == 'success'
     permissions:
       packages: write
+    env:
+      SHARED_STEPS_JOB: cleanup
     steps:
-      - name: Delete untagged and old versions
-        uses: dataaxiom/ghcr-cleanup-action@d52806a0dc70b430571a37da1fde39733ffd640f # v1.2.2
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          # use-regex (below) makes exclude-tags ONE regex (not a comma list),
-          # which must pass the action's safe-regex2 check: no nested
-          # quantifiers. package stays the plain name: the action logs in to
-          # the registry with it, and an anchored ^name$ failed that login.
-          # Image names here have no regex metacharacters. A comma list
-          # cleans the legacy names too.
-          package: ${{ inputs.legacy_image_names && format('{0},{1}', inputs.image_name, inputs.legacy_image_names) || inputs.image_name }}
-          keep-n-tagged: 5
-          delete-untagged: true
-          # Concurrent runs push untagged per-arch digests that their merge job
-          # only tags minutes later; without an age floor this cleanup deleted
-          # them mid-run ("<image>@sha256:...: not found" on Renovate branches of
-          # thelounge-digest and toggl-insights, 2026-10). Applies to every rule.
-          older-than: 1 day
-          delete-ghost-images: true
-          delete-partial-images: true
-          # Release tags (1.0.0, v2.3, 3006, 4.5.2-rc1) are what consumers pin as
-          # tag@digest, so never delete them. With only latest,main excluded,
-          # keep-n-tagged counted every sha-*/branch tag, and a busy day of main
-          # pushes deleted backup-monitor's 1.0.0 image while a cluster still
-          # pinned it (2026-10-22). No main/master: images get no branch tags,
-          # and excluding them kept old main-tagged versions forever.
-          # cleanup_keep_tags adds the caller's own exclusions. The whole value
-          # is one format(): a literal "$" right before "${{" is swallowed by
-          # the expression syntax, which dropped the last rule's anchor.
-          exclude-tags: >-
-            ${{ format('^latest$|^v?[0-9][0-9.]*$|^v?[0-9][0-9.]*-[0-9A-Za-z.]+${0}', inputs.cleanup_keep_tags && format('|{0}', inputs.cleanup_keep_tags) || '') }}
-          use-regex: true
-          # Signatures, attestations and SBOM referrers (sha256-<digest> tags)
-          # whose image is gone: deleting an image left them behind.
-          delete-orphaned-images: true
+      - *cleanup
 
   # Runs this commit's sha-* image on Cloud Run, only when the merge job
   # pushed one on the default branch: a docs- or CI-only push that skip_paths
