@@ -210,10 +210,13 @@ jobs:
   # tag). It only plans: no tag, no Release, and no image scan. auto-release
   # measures the last tag's age at the time it runs, so a maintenance release
   # or fresh rebuild that only becomes due by the scheduled run isn't shown; a
-  # fresh rebuild due now is the push's own release job's to cut.
+  # fresh rebuild due now is the push's own release job's to cut. Public
+  # repositories only: in a private one the job bills a whole minute of the
+  # account's included minutes on every pull request for a summary nobody
+  # needs to merge, and the push's Preview step still shows it after merging.
   preview:
     name: Release preview (${{ inputs.strategy }})
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && !github.event.repository.private
     runs-on: ubuntu-26.04
     permissions:
       contents: read
