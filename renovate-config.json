@@ -1364,6 +1364,17 @@
         "**Why this waits for you:** a new commit on a branch the repository follows. It has no release, no release date and no age gate; read the upstream commits before merging."
       ],
       "groupName": null
+    },
+    {
+      "description": "Lock-step majors: packages whose majors peer-depend on each other share one major PR. Alone, each PR fails: stylelint-config-standard 41 needs stylelint 18 and 40 needs stylelint 17, so Renovate could not update the npm lock file in either PR and npm ci failed in CI (thelounge-theme-chat #122 and #123, stylelint 18). Majors only, so non-major updates stay in the maintenance group. Placed after the major rules, whose groupName null it overrides; its members get the same automerge decision, so the group never mixes automerge with manual review.",
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "matchPackageNames": [
+        "stylelint",
+        "stylelint-config-*"
+      ],
+      "groupName": "stylelint"
     }
   ]
 }
