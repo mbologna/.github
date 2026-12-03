@@ -188,6 +188,7 @@ lowest first:
 | 5 | Copier templates | One PR per template update (`groupName: null`), on the weekend schedule: `copier update` never ran inside a group branch, which only got Renovate's `#copier updated` placeholder line |
 | 6 | Majors | One PR each (`groupName: null`), automerged after 30 days on green CI, except a shared denylist (databases, cluster plumbing, infrastructure-as-code, backup and auth tools) and Terraform provider majors outside the repositories whose CI plans against live resources, which wait for a person |
 | 7 | Manual rules (digest-pinned ghcr version bumps, branch commits) | One PR each, for a person |
+| 8 | Lock-step majors: `stylelint` | One major PR for packages whose majors peer-depend on each other (`stylelint` and `stylelint-config-*`): alone, neither PR could update the npm lock file |
 | last | Security fixes (`vulnerabilityAlerts`) | One PR each, at any time; Renovate applies this block after every rule |
 
 Lock file maintenance is always a branch of its own, on the same weekend
