@@ -43,11 +43,13 @@
   "addLabels": [
     "{{#if isVulnerabilityAlert}}security{{/if}}"
   ],
-  "dependencyDashboardTitle": "\ud83e\udd16 Renovate Dependency Dashboard",
-  "dependencyDashboardLabels": [
-    "renovate",
-    "dependencies"
-  ],
+  "dependencyDashboard": {
+    "title": "\ud83e\udd16 Renovate Dependency Dashboard",
+    "labels": [
+      "renovate",
+      "dependencies"
+    ]
+  },
   "vulnerabilityAlerts": {
     "description": "CVE-triggered PRs (OSV/GitHub Advisory on a version you use): no age gate, no schedule. The prefix is fix(security): for anything that ships and chore(security): for a development-only dependency (npm devDependencies, composer require-dev, PEP 735 dependency-groups, uv and PDM dev-dependencies, Poetry dev-dependencies and its dev group): auto-release releases at once only on fix(security):, and a dev-only fix changes no image or package, so it waits for the next regular release. A template, not a package rule: this block is force, so a rule could never change what it sets. Renovate applies this block as force: it is spread over the result of every later merge, so whatever it sets replaces, never adds. It therefore sets nothing about merging or labelling: automerge here would also merge a major version, and labels, addLabels or prBodyNotes here would wipe the automerge/manual-review label, the major label and the manual rules' note. The security label and note come from the top-level addLabels and prBodyNotes templates instead, which are appended. 1-minute floor (not 0 days) ensures Renovate posts a stability check: 0 days normalises to null internally, no check is posted, and GitHub returns state: pending with empty statuses, which blocks automerge on repos without CI. timestamp-optional because CVE fix packages may lack a releaseTimestamp. commitMessageSuffix is emptied: Renovate's default [SECURITY] only repeated the fix(security): prefix and the security label.",
     "commitMessagePrefix": "{{#if (includes (toArray 'devDependencies' 'require-dev' 'dependency-groups' 'tool.uv.dev-dependencies' 'tool.pdm.dev-dependencies' 'dev-dependencies' 'dev') depType)}}chore(security):{{else}}fix(security):{{/if}}",
