@@ -186,7 +186,7 @@ lowest first:
 | 3 | `hugo`, `python` | Every pin of Hugo, or of the language version (base image tag, CI input, setup action input), in one PR as soon as its age gate passes: a new version gets its own CI run and a failure doesn't hold the week's batch. A repository can add its own pins to these groups (a Hugo site adds Dart Sass) |
 | 4 | Docker base images | Third-party base-image digests in one PR per rebuild wave, unscheduled: the merge is what lets auto-release ship a CVE fix |
 | 5 | Copier templates | One PR per template update (`groupName: null`), on the weekend schedule: `copier update` never ran inside a group branch, which only got Renovate's `#copier updated` placeholder line |
-| 6 | Majors | One PR each (`groupName: null`), automerged after 30 days on green CI, except a shared denylist (databases, cluster plumbing, infrastructure-as-code, backup and auth tools) and Terraform provider majors outside the repositories whose CI plans against live resources, which wait for a person |
+| 6 | Majors | One PR each (`groupName: null`), automerged after 30 days on green CI, except a shared denylist (databases, cluster plumbing, infrastructure-as-code, backup and auth tools) and Terraform provider majors outside the repositories whose CI plans against live resources (infra only), which wait for a person |
 | 7 | Manual rules (digest-pinned ghcr version bumps, branch commits) | One PR each, for a person |
 | 8 | Lock-step majors: `stylelint` | One major PR for packages whose majors peer-depend on each other (`stylelint` and `stylelint-config-*`): alone, neither PR could update the npm lock file |
 | last | Security fixes (`vulnerabilityAlerts`) | One PR each, at any time; Renovate applies this block after every rule |
@@ -217,6 +217,15 @@ When the release shares a branch with dated updates, the Dependency Dashboard
 doesn't show it either. Give such a package a dated lookup: a `custom.*`
 datasource, `github-tags` for an image built from tagged sources, or
 `custom.dockerhub-suffix` for a Docker Hub image with more than 1,000 tags.
+
+A dependency built from a GitHub branch, pinned to a commit, uses
+`custom.github-commits` rather than `git-refs`. Each commit becomes a dated
+release, `1.0.<committer date>`, with its SHA as the digest. A new commit then
+waits 7 days like a patch and automerges on green CI, where `git-refs` (no
+dates) holds every update for a manual review. The pin's `# renovate:` comment
+carries `datasource=custom.github-commits depName=<owner/repo>
+branch=<default branch> version=1.0.<date>` next to the SHA, read by the
+repository's own regex manager (bitlbee-container's Dockerfile is an example).
 
 renovate-alert reports these privately, through Apprise: it reads the logs of
 the self-hosted Renovate runs, and of a weekly lookup-only run on GitHub, whose
