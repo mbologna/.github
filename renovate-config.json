@@ -116,6 +116,13 @@
       "transformTemplates": [
         "($r := $[prerelease = false].{\"name\": tag_name, \"ts\": $toMillis(published_at), \"up\": $replace(tag_name, /-ls[0-9]+$/, \"\")}; {\"sourceUrl\": \"https://github.com/linuxserver/docker-{{packageName}}\", \"releases\": [$r.($u := up; {\"version\": name, \"releaseTimestamp\": $fromMillis($min($r[up = $u].ts))})]})"
       ]
+    },
+    "github-commits": {
+      "description": "A GitHub repository's default branch, one release per commit, with the date git-refs lacks: version 1.0.<committer date as YYYYMMDDHHMMSS> (sorts in time order, every update a patch), releaseTimestamp the committer date (when the commit reached the branch), digest the commit. The age gates then hold each commit, and the update moves to the newest one old enough. The newest 100 commits, more than a followed branch lands in a gate's span. A pin carries `datasource=custom.github-commits depName=<owner/repo> branch=<default branch> version=1.0.<date>` next to its commit SHA, read by the repository's own regex manager.",
+      "defaultRegistryUrlTemplate": "https://api.github.com/repos/{{packageName}}/commits?per_page=100",
+      "transformTemplates": [
+        "{\"releases\": [$.{\"version\": \"1.0.\" & $replace($substring(commit.committer.date, 0, 19), /[-T:]/, \"\"), \"releaseTimestamp\": commit.committer.date, \"digest\": sha}]}"
+      ]
     }
   },
   "customManagers": [
@@ -1260,7 +1267,7 @@
       "groupName": null
     },
     {
-      "description": "Terraform provider majors wait for a person, except where CI plans the change against the live deployment and fails on any planned change (mbologna/infra, mbologna/k3s-oci): elsewhere only tofu validate runs, which says nothing about what the provider would do to real resources.",
+      "description": "Terraform provider majors wait for a person, except where CI plans the change against the live deployment and fails on any planned change (mbologna/infra; k3s-oci was exempt while a deployment of it was planned in CI, which ended in 2026-11): elsewhere only tofu validate runs, which says nothing about what the provider would do to real resources.",
       "matchUpdateTypes": [
         "major"
       ],
@@ -1268,8 +1275,7 @@
         "terraform-provider"
       ],
       "matchRepositories": [
-        "!mbologna/infra",
-        "!mbologna/k3s-oci"
+        "!mbologna/infra"
       ],
       "automerge": false,
       "reviewers": [
@@ -1350,7 +1356,7 @@
       ]
     },
     {
-      "description": "Dependencies pinned to a branch's commit (the git-refs datasource: a '# renovate:' comment names the branch, and the new HEAD comes as a digest update). A commit has no release date, so no age gate can hold it, and it would automerge as soon as CI passed. A person reviews each one. A repository can group them and give them a weekly schedule. groupName null: each one gets its own PR (a repository rule that groups them comes later and wins), never the maintenance group's.",
+      "description": "Dependencies pinned to a branch's commit (the git-refs datasource: a '# renovate:' comment names the branch, and the new HEAD comes as a digest update). A commit has no release date, so no age gate can hold it, and it would automerge as soon as CI passed. A person reviews each one. A GitHub branch can move to custom.github-commits instead (next rule): its commits carry dates, so they wait out the age gate and automerge. A repository can group them and give them a weekly schedule. groupName null: each one gets its own PR (a repository rule that groups them comes later and wins), never the maintenance group's.",
       "matchDatasources": [
         "git-refs"
       ],
@@ -1366,6 +1372,18 @@
         "**Why this waits for you:** a new commit on a branch the repository follows. It has no release, no release date and no age gate; read the upstream commits before merging."
       ],
       "groupName": null
+    },
+    {
+      "description": "Dependencies pinned to a GitHub branch's commit through custom.github-commits: every commit has its committer date, so it waits 7 days like a release before the update moves to it, and then automerges on green CI. A bad or hostile push to the followed branch gets a week to be noticed and reverted. Replaces git-refs, whose commits have no dates and so waited for a manual review; bitlbee-container moved over on 2026-12-05.",
+      "matchDatasources": [
+        "custom.github-commits"
+      ],
+      "minimumReleaseAge": "7 days",
+      "automerge": true,
+      "labels": [
+        "dependencies",
+        "automerge"
+      ]
     },
     {
       "description": "Lock-step majors: packages whose majors peer-depend on each other share one major PR. Alone, each PR fails: stylelint-config-standard 41 needs stylelint 18 and 40 needs stylelint 17, so Renovate could not update the npm lock file in either PR and npm ci failed in CI (thelounge-theme-chat #122 and #123, stylelint 18). Majors only, so non-major updates stay in the maintenance group. Placed after the major rules, whose groupName null it overrides; its members get the same automerge decision, so the group never mixes automerge with manual review.",
