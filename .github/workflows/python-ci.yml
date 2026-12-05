@@ -56,10 +56,18 @@ jobs:
       # inline markers, and a file nothing parses (.gitignore, a pre-commit
       # config) passes every other check with them. Only the start and end
       # markers: a bare ======= is also a Markdown and reStructuredText rule.
-      - name: No merge conflict markers
+      # It also appends "#copier updated" to .copier-answers.yml for copier
+      # to rewrite with the new _commit; when copier leaves the file alone,
+      # that line is the whole update, and it passed and automerged with
+      # the template never updated (toggl-insights#94, 2026-12-05).
+      - name: No merge conflict markers or empty template update
         run: |
           if git grep -nE '^(<<<<<<<|>>>>>>>)( |$)'; then
             echo "::error::Merge conflict markers found (above): resolve them."
+            exit 1
+          fi
+          if git grep -nF '#copier updated' -- .copier-answers.yml; then
+            echo "::error::Renovate's copier update changed nothing but this line: the template was not updated. Run copier update --vcs-ref <version> and commit the result."
             exit 1
           fi
 
@@ -94,6 +102,19 @@ jobs:
         with:
           persist-credentials: false
 
+      # The Lint job's first check, in a private repository (see jobs: above).
+      - name: No merge conflict markers or empty template update
+        if: github.event.repository.private
+        run: |
+          if git grep -nE '^(<<<<<<<|>>>>>>>)( |$)'; then
+            echo "::error::Merge conflict markers found (above): resolve them."
+            exit 1
+          fi
+          if git grep -nF '#copier updated' -- .copier-answers.yml; then
+            echo "::error::Renovate's copier update changed nothing but this line: the template was not updated. Run copier update --vcs-ref <version> and commit the result."
+            exit 1
+          fi
+
       - name: Set up uv
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
@@ -106,7 +127,7 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked
 
-      # The Lint job's checks, in a private repository (see jobs: above).
+      # The Lint job's other checks, in a private repository (see jobs: above).
       - name: Lint
         if: github.event.repository.private
         run: |
