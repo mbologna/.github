@@ -31,6 +31,19 @@
   ],
   "commitMessageAction": "update",
   "commitMessagePrefix": "chore(deps):",
+  "pin": {
+    "description": "Renovate's pin and pinDigest updates carry their own capitalised action (\"Pin\"), which the top-level commitMessageAction doesn't override; commitlint's subject-case rule then fails the PR (talos-oci #20: \"chore(deps): Pin alpine/k8s Docker tag ...\"). Same for rollback (\"Roll back\") and replacement (\"Replace\").",
+    "commitMessageAction": "pin"
+  },
+  "pinDigest": {
+    "commitMessageAction": "pin"
+  },
+  "rollback": {
+    "commitMessageAction": "roll back"
+  },
+  "replacement": {
+    "commitMessageAction": "replace"
+  },
   "rebaseWhen": "conflicted",
   "gitIgnoredAuthors": [
     "41898282+github-actions[bot]@users.noreply.github.com"
