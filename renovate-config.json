@@ -1116,7 +1116,7 @@
       "updateNotScheduled": false
     },
     {
-      "description": "Hugo: one PR for all pins (workflow inputs, reusable workflow defaults, actions-hugo). Patches and minors automerge after their age gate: the caller's hugo-pr-build workflow builds the site with the new version, deploys a preview and checks it before merge, which catches what a release could break (a minor's template or default changes included). MUST come after the regex and github-actions rules above so its title wins. After the maintenance group, so it wins: a repository can add its own pins to the group (Dart Sass, in a Hugo site), and they must stay on Hugo's branch.",
+      "description": "Hugo: one PR for all pins (workflow inputs, reusable workflow defaults, actions-hugo). Patches and minors automerge after their age gate: the caller's pull-request check (an Actions workflow or a CircleCI job) builds the site with the new version and checks it before merge, which catches what a release could break (a minor's template or default changes included). MUST come after the regex and github-actions rules above so its title wins. After the maintenance group, so it wins: a repository can add its own pins to the group (Dart Sass, in a Hugo site), and they must stay on Hugo's branch.",
       "matchPackageNames": [
         "gohugoio/hugo"
       ],
