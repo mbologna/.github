@@ -127,6 +127,14 @@
         "{\"releases\": [$keys(manifest).($d := $; $m := $lookup($$.manifest, $d); $m.tag[$contains($, /^v?[0-9]+[.][0-9]+/)].{\"version\": $, \"releaseTimestamp\": $fromMillis($number($m.timeUploadedMs)), \"digest\": $d})]}"
       ]
     },
+    "mcr-tags": {
+      "description": "Microsoft Artifact Registry (mcr.microsoft.com) catalog API, /api/v1/catalog/<name>/tags: every tag in one anonymous response, each with its manifest digest and lastModifiedDate (when the tag last moved, as Docker Hub's tag_last_pushed). The registry's own tag list has no dates, so .NET updates held every patch in Pending Status Checks, then waited for a person (2026-11). Only multi-arch manifest lists with version-like tags (11.0.1-alpine3.24, not the -amd64 per-architecture ones) become releases; their digest is the one a pull resolves (checked 2026-12-09). packageName is the path under mcr.microsoft.com (dotnet/runtime).",
+      "defaultRegistryUrlTemplate": "https://mcr.microsoft.com/api/v1/catalog/{{packageName}}/tags?reg=mar",
+      "format": "json",
+      "transformTemplates": [
+        "{\"releases\": [$[$contains(name, /^v?[0-9]+[.][0-9]+/) and $contains(manifestType, /manifest[.]list|image[.]index/)].{\"version\": name, \"releaseTimestamp\": lastModifiedDate, \"digest\": digest}]}"
+      ]
+    },
     "lscr-linuxserver": {
       "description": "linuxserver.io images (lscr.io/linuxserver/<image>), from their GitHub releases (linuxserver/docker-<image>): one release per published -lsN image tag, with its date; develop and nightly builds are prereleases and are dropped. Every build gets the earliest date among the builds of its upstream version (the tag minus -lsN; a build suffix such as _v<library> stays in the key, so a library change waits its own gate): a new upstream version waits out the full age gate from its first build, later rebuilds of an aged version pass at once. sourceUrl points Renovate at the same repository, so the PR body carries each build's release notes. The newest 100 releases reach back months; one page of Docker Hub tags covered about 9 days for a busy image, so its 14 and 30-day gates could never pass and first builds were dated weeks late. packageName is the bare image name; a repository adds the regex manager that finds its pins and the versioning its tags need.",
       "defaultRegistryUrlTemplate": "https://api.github.com/repos/linuxserver/docker-{{packageName}}/releases?per_page=100",
@@ -296,11 +304,12 @@
       ]
     },
     {
-      "description": "Third-party image digests (base-image rebuilds): Renovate ages a digest update against its tag's latest push (lookup applyMinimumReleaseAgeToDigestUpdate), so a short gate works where the registry gives dates (Docker Hub via the docker datasource, custom.dockerhub-suffix, custom.gcr-tags); ghcr/quay digests have no date and still pass (timestamp-optional). 2 days stays below the weekly-or-slower rebuild cadence of official images. pinDigest stays at the 1-minute floor: pinning the digest already in use brings in nothing new.",
+      "description": "Third-party image digests (base-image rebuilds): Renovate ages a digest update against its tag's latest push (lookup applyMinimumReleaseAgeToDigestUpdate), so a short gate works where the registry gives dates (Docker Hub via the docker datasource, custom.dockerhub-suffix, custom.gcr-tags, custom.mcr-tags); ghcr/quay digests have no date and still pass (timestamp-optional). 2 days stays below the weekly-or-slower rebuild cadence of official images. pinDigest stays at the 1-minute floor: pinning the digest already in use brings in nothing new.",
       "matchDatasources": [
         "docker",
         "custom.dockerhub-suffix",
-        "custom.gcr-tags"
+        "custom.gcr-tags",
+        "custom.mcr-tags"
       ],
       "matchUpdateTypes": [
         "digest"
@@ -1360,17 +1369,27 @@
       "enabled": false
     },
     {
-      "description": "Date-less registries, digest-pinned: ghcr.io tag@sha256 pins stay on the docker datasource (parts 1-5 skip them), which resolves real image digests but gives no release dates. Any ghcr.io path depth, unlike parts 1-2, which need the two-level owner/repo mapping: ghcr.io/sigstore/cosign/cosign sat in Pending Status Checks for good when this rule matched two levels only (2026-11-25). mcr.microsoft.com images are here digest-pinned or not: MCR gives no dates either, and no dated source carries its tags (the .NET SDK and runtime images held every patch in Pending Status Checks, 2026-11). Images pushed unchanged to a dated registry are looked up there instead (the mirrored rules) and never reach this rule. For the rest, a version bump cannot be age-gated: it opens a PR for a person to review instead of sitting in Pending Status Checks unseen; a tag-only pin dated from the image's GitHub releases (parts 1-2) avoids that. GitHub's Packages API, which dates every ghcr.io version for a token with read:packages, cannot serve as a custom datasource here (checked 2026-12-05): a custom datasource reads a single page, the newest 100 versions, which untagged and per-commit builds fill for busy images (a week of builds with no release tag on it), and the API has no filter by tag. Same-tag digest updates keep the digest rules. groupName null: a version bump that waits for a person gets its own PR, so it never joins the maintenance group.",
+      "description": "mcr.microsoft.com images (.NET SDK and runtime), digest-pinned or not, from MCR's dated catalog (custom.mcr-tags), whose digests are the ones a pull resolves: the registry's tag list has no dates, so every update waived its age gate and waited for a person (the date-less digest-pinned rule below), and the waiver became a repository problem on the dashboard (2026-12). With dates they take the usual age gates. Before that rule, which no longer matches once the datasource has changed.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "/^mcr\\.microsoft\\.com//"
+      ],
+      "overrideDatasource": "custom.mcr-tags",
+      "overridePackageName": "{{replace '^mcr\\.microsoft\\.com/' '' packageName}}"
+    },
+    {
+      "description": "Date-less registries, digest-pinned: ghcr.io tag@sha256 pins stay on the docker datasource (parts 1-5 skip them), which resolves real image digests but gives no release dates. Any ghcr.io path depth, unlike parts 1-2, which need the two-level owner/repo mapping: ghcr.io/sigstore/cosign/cosign sat in Pending Status Checks for good when this rule matched two levels only (2026-11-25). Images pushed unchanged to a dated registry are looked up there instead (the mirrored rules) and never reach this rule. For the rest, a version bump cannot be age-gated: it opens a PR for a person to review instead of sitting in Pending Status Checks unseen; a tag-only pin dated from the image's GitHub releases (parts 1-2) avoids that. GitHub's Packages API, which dates every ghcr.io version for a token with read:packages, cannot serve as a custom datasource here (checked 2026-12-05): a custom datasource reads a single page, the newest 100 versions, which untagged and per-commit builds fill for busy images (a week of builds with no release tag on it), and the API has no filter by tag. Same-tag digest updates keep the digest rules. groupName null: a version bump that waits for a person gets its own PR, so it never joins the maintenance group.",
       "matchDatasources": [
         "docker"
       ],
       "matchPackageNames": [
         "/^ghcr\\.io//",
-        "/^mcr\\.microsoft\\.com//",
         "!ghcr.io/mbologna/**"
       ],
       "matchJsonata": [
-        "$exists(currentDigest) or $contains($string(packageName), /^mcr\\.microsoft\\.com\\//)"
+        "$exists(currentDigest)"
       ],
       "matchUpdateTypes": [
         "major",
