@@ -957,6 +957,26 @@
       "extractVersion": "^jq-(?<version>.+)$"
     },
     {
+      "description": "talosctl images are built from siderolabs/talos and tagged like its releases; there is no siderolabs/talosctl repository, so the date-less registries rule above sent a ghcr.io/siderolabs/talosctl vX.Y.Z pin to a repository that does not exist ('Failed to look up github-releases package siderolabs/talosctl: no-result', 2026-12). Matched by depName and the new datasource: a tag@sha256 pin stays on docker under its own name.",
+      "matchDatasources": [
+        "github-releases"
+      ],
+      "matchDepNames": [
+        "ghcr.io/siderolabs/talosctl"
+      ],
+      "overridePackageName": "siderolabs/talos"
+    },
+    {
+      "description": "No digest pin for a ghcr.io image looked up on GitHub releases (the date-less registries rules): that datasource's digest is a git commit SHA, not an image digest, so the preset's pinDigests would open an automerging pin PR writing ghcr.io/siderolabs/talosctl:v1.14.7@55021d7c... (talosctl in an image volume, which the kubernetes manager now reads, 2026-12). A tag@sha256 pin never gets here: it stays on docker.",
+      "matchDatasources": [
+        "github-releases"
+      ],
+      "matchDepNames": [
+        "/^ghcr\\.io//"
+      ],
+      "pinDigests": false
+    },
+    {
       "description": "The GitLab Runner image comes from registry.gitlab.com, which serves no release dates, so the age gate would hold every update; GitLab's own releases of gitlab-org/gitlab-runner carry the same vX.Y.Z versions, dated. Not Docker Hub's gitlab/gitlab-runner, which has over 15,000 tags.",
       "matchDatasources": [
         "docker"
