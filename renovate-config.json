@@ -112,8 +112,8 @@
   },
   "customDatasources": {
     "dockerhub-suffix": {
-      "description": "Docker Hub tags for images with more than 1,000 tags, where the docker datasource loses every release timestamp (see the packageRules that use it). One page, newest first, filtered to tags containing the pinned tag's suffix (3.12-alpine -> name=-alpine, 28-dind -> name=-dind), so the variants that matter are on it. Carries the per-tag digest: Renovate takes newDigest from the release, so tag@digest pins keep working, including same-tag digest updates. packageName is the Docker Hub repository (library/python).",
-      "defaultRegistryUrlTemplate": "https://hub.docker.com/v2/repositories/{{packageName}}/tags?ordering=last_updated&page_size=100&name={{replace '^v?[0-9][0-9.]*' '' currentValue}}",
+      "description": "Docker Hub tags for images with more than 1,000 tags, where the docker datasource loses every release timestamp (see the packageRules that use it). One page, newest first, filtered to tags containing the pinned tag's suffix (3.12-alpine -> name=-alpine, 28-dind -> name=-dind), so the variants that matter are on it. Carries the per-tag digest: Renovate takes newDigest from the release, so tag@digest pins keep working, including same-tag digest updates. packageName is the Docker Hub repository plus the pin's suffix after a colon (library/python:-slim), set by the packageRules that use it: the suffix in packageName is what keeps two variants of one image apart, because Renovate looks a package up once per datasource, packageName and registry URL template, so without it the second variant (python 3.15.2-slim next to 3.15.2-alpine in one repository) got the first one's tags and failed with \"Could not determine new digest\".",
+      "defaultRegistryUrlTemplate": "https://hub.docker.com/v2/repositories/{{replace ':.*$' '' packageName}}/tags?ordering=last_updated&page_size=100&name={{replace '^[^:]*:?' '' packageName}}",
       "format": "json",
       "transformTemplates": [
         "{\"releases\": [results.({\"version\": name, \"releaseTimestamp\": $substring(last_updated, 0, 19) & \"Z\", \"digest\": $type(digest) = 'string' ? digest})]}"
@@ -831,7 +831,7 @@
         "catthehacker/ubuntu"
       ],
       "overrideDatasource": "custom.dockerhub-suffix",
-      "overridePackageName": "{{replace '^([^/]+)$' 'library/$1' (replace '^docker\\.io/' '' packageName)}}"
+      "overridePackageName": "{{replace '^([^/]+)$' 'library/$1' (replace '^docker\\.io/' '' packageName)}}:{{replace '^v?[0-9][0-9.]*' '' currentValue}}"
     },
     {
       "description": "Date-less registries, mirrored, part 1: some ghcr.io images are also pushed, manifest for manifest, to a registry that dates its tags. Their lookup goes to that mirror, so a tag@sha256 pin keeps its ghcr.io reference and still waits out the age gates: the digest Renovate writes is the mirror's, which is the ghcr.io one (checked for each image here, 2026-11-30). Should a mirror ever push a different manifest, the pinned digest would not exist on ghcr.io and the job pulling it fails; drop the image from these rules then. Before parts 1-5, so plain tag pins of these images take the mirror as well, and before the digest-pinned rule, which no longer matches them once packageName or the datasource has changed (cosign and kaniko updates waited there for a person, 2026-11). Add an image only after comparing its digests on both registries for a few tags. This part: Trivy, on Docker Hub as aquasec/trivy, which has fewer than 1,000 tags, so the docker datasource keeps the dates.",
@@ -852,7 +852,7 @@
         "ghcr.io/osscontainertools/kaniko"
       ],
       "overrideDatasource": "custom.dockerhub-suffix",
-      "overridePackageName": "martizih/kaniko"
+      "overridePackageName": "martizih/kaniko:{{replace '^v?[0-9][0-9.]*' '' currentValue}}"
     },
     {
       "description": "Date-less registries, mirrored, part 3: cosign, which Sigstore also pushes to gcr.io/projectsigstore/cosign; custom.gcr-tags reads the dated tag list there.",
