@@ -1009,12 +1009,11 @@
       "versionCompatibility": null
     },
     {
-      "description": "Any image published under mbologna/ (any registry, any depth, including future ones): an own build, not an external release, so no stability wait (1 minute, not 0 days: 0 days normalises to null, no stability status is posted and automerge blocks forever). timestamp-optional because registry.gitlab.com and ghcr.io have no tag timestamps, so the gate could never be met (2026-10-12).",
+      "description": "Anything published under mbologna/ (images on any registry at any depth, the copier templates, future ones): an own build, not an external release, so no age gate. 0 days, not a 1-minute floor with timestamp-optional: registry.gitlab.com, ghcr.io and git tags give no release dates, and every lookup that waived the floor for an undated release put 'Some release(s) did not have a releaseTimestamp' among the dashboard's repository problems (commitlint-config, auto-release, python-app-template, 2026-12). The floor's stability status changed nothing: with internalChecksAsSuccess off, Renovate drops a green renovate/ status before deciding on automerge, on GitHub, GitLab and Forgejo alike, so automerge waits for the real checks either way.",
       "matchPackageNames": [
         "**/mbologna/**"
       ],
-      "minimumReleaseAge": "1 minute",
-      "minimumReleaseAgeBehaviour": "timestamp-optional"
+      "minimumReleaseAge": "0 days"
     },
     {
       "description": "kustomize release tags are kustomize/vX.Y.Z (the repo also tags api/, cmd/config/, kyaml/ modules). Without extractVersion no tag parses as a version and a kustomize version pinned from github-releases never gets an update.",
