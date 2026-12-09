@@ -454,7 +454,9 @@ deploy key push. When CI itself is broken, set the ruleset's enforcement to
 in the pull request.
 
 `renovate-config-validate.yml` is not reusable: it validates
-`renovate-config.json` when it changes here.
+`renovate-config.json` when it changes here, and fails on a rule that waives
+the age gate (`minimumReleaseAgeBehaviour: timestamp-optional`) outside
+security fixes, lock file maintenance, digest updates and own builds.
 
 ## Why not an existing tool
 

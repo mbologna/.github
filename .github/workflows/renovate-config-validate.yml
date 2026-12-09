@@ -110,3 +110,46 @@ jobs:
             echo "::warning::Renovate preset is valid but raised warnings — see the log above."
           fi
           echo "preset validated"
+
+      # minimumReleaseAgeBehaviour timestamp-optional lets an undated release
+      # through at once and logs a warning that every dashboard lists as a
+      # repository problem: a gate that only looks like one. An undated source
+      # gets a dated one instead (a mirror, a catalog, GitHub releases), no gate
+      # (minimumReleaseAge 0 days), or a person (manual review). Allowed only
+      # where Renovate needs it: the vulnerabilityAlerts and lockFileMaintenance
+      # objects and digest or pinDigest updates, whose branches never carry a
+      # release date, and rules for own builds alone (mbologna/), whose
+      # 1-minute floor stays (2026-12-09).
+      - name: No waived age gates
+        if: steps.scope.outputs.validate == 'true'
+        shell: python3 {0}
+        run: |
+          import json, sys
+
+          STRUCTURAL_OBJECTS = {"vulnerabilityAlerts", "lockFileMaintenance", "digest", "pinDigest"}
+          STRUCTURAL_TYPES = {"digest", "pinDigest", "lockFileMaintenance"}
+
+          def own_only(rule):
+              names = rule.get("matchPackageNames", []) + rule.get("matchDepNames", [])
+              return bool(names) and all("mbologna/" in n and not n.startswith("!") for n in names)
+
+          def allowed(rule):
+              types = set(rule.get("matchUpdateTypes", []))
+              return (types and types <= STRUCTURAL_TYPES) or own_only(rule)
+
+          bad = []
+          for path in ("renovate-config.json", "renovate.json"):
+              config = json.load(open(path))
+              for key, value in config.items():
+                  if isinstance(value, dict) and value.get("minimumReleaseAgeBehaviour") == "timestamp-optional":
+                      if key not in STRUCTURAL_OBJECTS:
+                          bad.append(f"{path}: {key}")
+              for i, rule in enumerate(config.get("packageRules", [])):
+                  if rule.get("minimumReleaseAgeBehaviour") == "timestamp-optional" and not allowed(rule):
+                      matchers = {k: v for k, v in rule.items() if k.startswith("match")}
+                      bad.append(f"{path}: packageRules[{i}] {json.dumps(matchers)}")
+          for line in bad:
+              print(f"::error::timestamp-optional waives the age gate: {line}")
+          if bad:
+              sys.exit("Give the source a dated lookup, minimumReleaseAge 0 days, or manual review instead.")
+          print("no waived age gates")
