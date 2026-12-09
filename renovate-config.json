@@ -866,6 +866,17 @@
       "overridePackageName": "projectsigstore/cosign"
     },
     {
+      "description": "Date-less registries, mirrored, part 4: own images that docker-ci.yml also pushes to Docker Hub (push_to_dockerhub), the same manifests under mbologna/<name>. GHCR gives no dates, so the own-builds rule's 1-minute floor was waived for every new tag, and each waiver ('Some release(s) did not have a releaseTimestamp') became a repository problem on the consumers' dashboards (2026-12). Add an image here once its Docker Hub repository holds every tag a consumer pins: a pin missing there fails its lookup.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "ghcr.io/mbologna/auto-release",
+        "ghcr.io/mbologna/commitlint-config"
+      ],
+      "overridePackageName": "{{replace '^ghcr\\.io/' '' packageName}}"
+    },
+    {
       "description": "Date-less registries, part 1: ghcr.io, nvcr.io and data.forgejo.org give the docker datasource no release timestamps, so updates sat in Pending Status Checks forever (2026-10-13). ghcr.io images come from the GitHub repo of the same owner/name and are tagged like its releases; a future one whose repo differs fails its lookup loudly. Only two-level ghcr paths: deeper ones are OCI Helm charts with no such repo. Excluded: mbologna's images, digest-only pins, and every tag@sha256 pin (matchJsonata, in parts 1-5): after an override the digest comes from the new datasource, a git commit SHA, which Renovate wrote into ghcr.io/astral-sh/uv:0.12.24@5411378... and broke the builds (2026-10-21); see the digest-pinned rule below. This part: vX.Y.Z pins.",
       "matchDatasources": [
         "docker"
@@ -955,6 +966,20 @@
         "ghcr.io/jqlang/jq"
       ],
       "extractVersion": "^jq-(?<version>.+)$"
+    },
+    {
+      "description": "Own copier templates (python-app-template) from their GitHub releases, which auto-release creates for every tag: git tags carry no dates, so the own-builds rule's 1-minute floor was waived for each new template version and the waiver became a repository problem on the dashboard (2026-12). copier writes only the tag, never a digest, so the release's commit SHA is never used.",
+      "matchManagers": [
+        "copier"
+      ],
+      "matchDatasources": [
+        "git-tags"
+      ],
+      "matchPackageNames": [
+        "https://github.com/mbologna/**"
+      ],
+      "overrideDatasource": "github-releases",
+      "overridePackageName": "{{replace '\\.git$' '' (replace '^https://github\\.com/' '' packageName)}}"
     },
     {
       "description": "talosctl images are built from siderolabs/talos and tagged like its releases; there is no siderolabs/talosctl repository, so the date-less registries rule above sent a ghcr.io/siderolabs/talosctl vX.Y.Z pin to a repository that does not exist ('Failed to look up github-releases package siderolabs/talosctl: no-result', 2026-12). Matched by depName and the new datasource: a tag@sha256 pin stays on docker under its own name.",
