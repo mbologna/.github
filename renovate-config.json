@@ -1366,7 +1366,7 @@
       "enabled": false
     },
     {
-      "description": "Dependencies pinned to a GitHub branch's commit through custom.github-commits: every commit has its committer date, so it waits 7 days like a release before the update moves to it, and then automerges on green CI. A bad or hostile push to the followed branch gets a week to be noticed and reverted. Replaces git-refs, whose commits have no dates and so waited for a manual review; bitlbee-container moved over on 2026-12-05.",
+      "description": "Dependencies pinned to a GitHub branch's commit through custom.github-commits: every commit is a patch (version 1.0.<committer date>, hence matchUpdateTypes patch, which tells renovate-alert's age check the 7 days are a patch gate) with its committer date, so it waits 7 days like a release before the update moves to it, and then automerges on green CI. A bad or hostile push to the followed branch gets a week to be noticed and reverted. Replaces git-refs, whose commits have no dates and so waited for a manual review; bitlbee-container moved over on 2026-12-05.",
       "matchDatasources": [
         "custom.github-commits"
       ],
@@ -1375,6 +1375,9 @@
       "labels": [
         "dependencies",
         "automerge"
+      ],
+      "matchUpdateTypes": [
+        "patch"
       ]
     },
     {
