@@ -8,7 +8,8 @@
     "Weekly groups open on Saturday or Sunday (UTC), so they merge before the Monday 06:00 UTC auto-release run that releases them. They used to open on Monday or Tuesday, after that run, so every batch waited 7 to 9 days for its release. Two days rather than one morning: the hosted GitHub app visits a quiet repository irregularly and missed a 9-hour Monday window for weeks (mail2apprise, 2026-11). The monthly manual lock file refresh keeps its own days.",
     "postUpdateOptions gomodTidy and gomodUpdateImportPaths are top level, not in the gomod rule: a grouped branch takes its config from its first upgrade, so a maintenance group led by an action (actions/setup-go) skipped go mod tidy and kept the old versions' sums in go.sum, and go-ci's go mod tidy -diff failed (agent-history-viewer#37, 2026-12-05; #12 before the rule). Without gomodTidy Renovate only edits go.mod and adds the new sums. postUpdateOptions is mergeable, so a rule's options add to these; both only act on gomod files. gomodUpdateImportPaths rewrites imports on a /vN major; a major that changes the module's domain (github.com/charmbracelet to charm.land) still needs a person.",
     "Commit wording is a contract: image-cve-alert fast-tracks CVE fixes by parsing infra's Renovate titles and dashboard lines ('update docker/<name> from <old> to <new> (<type>)', 'update helm/<chart> ...', and owner/repo topics such as k3s-io/k3s for Go binaries). It checks <old> against the running version before it acts. Keep each topic, 'from <old> to <new>' and the update type: dropping any of them, or an owner from a topic, silently stops every expedite. A repository whose commitlint caps headers at 72 lets these headers run to 100 instead (a linuxserver tag takes one to 93), as infra's commitlint.config.mjs does; it must not shorten the wording.",
-    "PR table: Renovate's default columns plus Released, the date of the release the update moves to, from the same datasource the age gate reads (a dash where the source has none). It never changes once the PR is open, so Renovate does not rewrite PR bodies run after run; a days-old count would. Not Mend's Age badge: it is looked up by datasource on Mend's side, which knows nothing of the custom datasources (mcr-tags, dockerhub-suffix, ...), so it would be blank or wrong there."
+    "PR table: Renovate's default columns plus Released, the date of the release the update moves to, from the same datasource the age gate reads (a dash where the source has none). It never changes once the PR is open, so Renovate does not rewrite PR bodies run after run; a days-old count would. Not Mend's Age badge: it is looked up by datasource on Mend's side, which knows nothing of the custom datasources (mcr-tags, dockerhub-suffix, ...), so it would be blank or wrong there.",
+    "No manual reviews (2026-12-10): every update automerges once it has passed its age gate and the repository's CI, majors included, so automerge is on and the default label is automerge. An update whose source has no release date gets no PR at all: under the default timestamp-required it waits in the dashboard's Pending Status Checks, and renovate-alert reports it, until it is looked up in a dated source (the date-less registries rules, custom datasources). That replaced the rules that sent undated updates to a person (digest-pinned ghcr.io images, git-refs branch commits). The renovate-config-validate workflow fails on a rule that asks for a person again (automerge false, the manual-review label, reviewers, dashboard approval)."
   ],
   "extends": [
     "config:recommended",
@@ -28,7 +29,7 @@
   ],
   "labels": [
     "dependencies",
-    "manual-review"
+    "automerge"
   ],
   "commitMessageAction": "update",
   "commitMessagePrefix": "chore(deps):",
@@ -112,7 +113,7 @@
     }
   },
   "lockFileMaintenance": {
-    "description": "Weekly refresh (Saturday or Sunday, like the weekly groups) of every lock file to the newest versions the ranges allow, transitive ones included. Renovate posts no stability check for it, but hands minimumReleaseAge to two package managers: npm install --before=<now minus 7 days> and Poetry's POETRY_SOLVER_MIN_RELEASE_AGE, so npm and Poetry lock files take only releases at least 7 days old. uv.lock honours [tool.uv] exclude-newer (the uv consumers set 7 days). Those automerge (the lock file rule below); every other lock file takes whatever is newest: cargo, bundler and the rest wait for a person (the manual lock file rule at the end, which also makes them monthly). timestamp-optional because the update has no release timestamp, so with the default the branch would stay pending.",
+    "description": "Weekly refresh (Saturday or Sunday, like the weekly groups) of every lock file to the newest versions the ranges allow, transitive ones included. Renovate posts no stability check for it, but hands minimumReleaseAge to two package managers: npm install --before=<now minus 7 days> and Poetry's POETRY_SOLVER_MIN_RELEASE_AGE, so npm and Poetry lock files take only releases at least 7 days old. uv.lock honours [tool.uv] exclude-newer (the uv consumers set 7 days). Those automerge (the lock file rule below); every other lock file takes whatever is newest: cargo, bundler and the rest get no lock refresh (the lock file rule at the end turns it off). timestamp-optional because the update has no release timestamp, so with the default the branch would stay pending.",
     "enabled": true,
     "commitMessageAction": "maintain",
     "commitMessageTopic": "lock files",
@@ -279,7 +280,7 @@
   ],
   "packageRules": [
     {
-      "description": "Major updates: hold 30 days to let the ecosystem surface breaking changes and incompatibilities. Whether they merge themselves is decided at the end: the majors rule automerges them, then the shared denylist and the Terraform provider rule hold the risky ones for a person.",
+      "description": "Major updates: hold 30 days to let the ecosystem surface breaking changes and incompatibilities. Whether they merge themselves is decided at the end: the majors rule automerges them after 30 days.",
       "matchUpdateTypes": [
         "major"
       ],
@@ -605,7 +606,7 @@
       "minimumReleaseAge": "7 days"
     },
     {
-      "description": "One weekly PR per repository for all GitHub Actions updates (majors still separate), opened on Saturday or Sunday and merged once CI passes: patch, minor and digest updates of every publisher automerge after their age gate (patch 7 days, minor 14, digest 7), because every action is SHA-pinned and the gate gives others time to notice a hijacked release. Majors are decided at the end (trusted publishers' majors automerge after 30 days; every other publisher's wait for a person). Not mbologna/.github's own reusable workflows, which have their own weekly rule, and not the runtime version inputs (setup-python's python-version and friends), which join their language's group. Where the maintenance group applies (every repository but infra; see that rule) these updates ride in its PR instead, so this group only takes effect in infra.",
+      "description": "One weekly PR per repository for all GitHub Actions updates (majors still separate), opened on Saturday or Sunday and merged once CI passes: patch, minor and digest updates of every publisher automerge after their age gate (patch 7 days, minor 14, digest 7), because every action is SHA-pinned and the gate gives others time to notice a hijacked release. Majors are decided at the end (every publisher's majors automerge after 30 days). Not mbologna/.github's own reusable workflows, which have their own weekly rule, and not the runtime version inputs (setup-python's python-version and friends), which join their language's group. Where the maintenance group applies (every repository but infra; see that rule) these updates ride in its PR instead, so this group only takes effect in infra.",
       "matchManagers": [
         "github-actions"
       ],
@@ -858,7 +859,7 @@
       "overridePackageName": "{{replace '^([^/]+)$' 'library/$1' (replace '^docker\\.io/' '' packageName)}}:{{replace '^v?[0-9][0-9.]*' '' currentValue}}"
     },
     {
-      "description": "Date-less registries, mirrored, part 1: some ghcr.io images are also pushed, manifest for manifest, to a registry that dates its tags. Their lookup goes to that mirror, so a tag@sha256 pin keeps its ghcr.io reference and still waits out the age gates: the digest Renovate writes is the mirror's, which is the ghcr.io one (checked for each image here, 2026-11-30). Should a mirror ever push a different manifest, the pinned digest would not exist on ghcr.io and the job pulling it fails; drop the image from these rules then. Before parts 1-5, so plain tag pins of these images take the mirror as well, and before the digest-pinned rule, which no longer matches them once packageName or the datasource has changed (cosign and kaniko updates waited there for a person, 2026-11). Add an image only after comparing its digests on both registries for a few tags. This part: Trivy, on Docker Hub as aquasec/trivy, which has fewer than 1,000 tags, so the docker datasource keeps the dates.",
+      "description": "Date-less registries, mirrored, part 1: some ghcr.io images are also pushed, manifest for manifest, to a registry that dates its tags. Their lookup goes to that mirror, so a tag@sha256 pin keeps its ghcr.io reference and still waits out the age gates: the digest Renovate writes is the mirror's, which is the ghcr.io one (checked for each image here, 2026-11-30). Should a mirror ever push a different manifest, the pinned digest would not exist on ghcr.io and the job pulling it fails; drop the image from these rules then. Before parts 1-5, so plain tag pins of these images take the mirror as well, so they keep their dates (before these rules, cosign and kaniko updates waited for a person, 2026-11). Add an image only after comparing its digests on both registries for a few tags. This part: Trivy, on Docker Hub as aquasec/trivy, which has fewer than 1,000 tags, so the docker datasource keeps the dates.",
       "matchDatasources": [
         "docker"
       ],
@@ -890,7 +891,7 @@
       "overridePackageName": "projectsigstore/cosign"
     },
     {
-      "description": "Images on gcr.io itself (gcr.io/go-containerregistry/crane), digest-pinned or not, from gcr.io's own tag list (custom.gcr-tags), which dates every manifest and keys it by the digest a pull resolves: the docker datasource reads no dates from gcr.io, so updates of a tag@sha256 pin would wait for a person (the date-less digest-pinned rule) and a digest update would pass undated (2026-12-10 audit: ci-templates' crane). packageName is the path under gcr.io.",
+      "description": "Images on gcr.io itself (gcr.io/go-containerregistry/crane), digest-pinned or not, from gcr.io's own tag list (custom.gcr-tags), which dates every manifest and keys it by the digest a pull resolves: the docker datasource reads no dates from gcr.io, so updates of a tag@sha256 pin would have no dates (held in Pending Status Checks) and a digest update would pass undated (2026-12-10 audit: ci-templates' crane). packageName is the path under gcr.io.",
       "matchDatasources": [
         "docker"
       ],
@@ -912,7 +913,7 @@
       "overridePackageName": "{{replace '^ghcr\\.io/' '' packageName}}"
     },
     {
-      "description": "Date-less registries, part 1: ghcr.io, nvcr.io and data.forgejo.org give the docker datasource no release timestamps, so updates sat in Pending Status Checks forever (2026-10-13). ghcr.io images come from the GitHub repo of the same owner/name and are tagged like its releases; a future one whose repo differs fails its lookup loudly. Only two-level ghcr paths: deeper ones are OCI Helm charts with no such repo. Excluded: mbologna's images, digest-only pins, and every tag@sha256 pin (matchJsonata, in parts 1-5): after an override the digest comes from the new datasource, a git commit SHA, which Renovate wrote into ghcr.io/astral-sh/uv:0.12.24@5411378... and broke the builds (2026-10-21); see the digest-pinned rule below. This part: vX.Y.Z pins.",
+      "description": "Date-less registries, part 1: ghcr.io, nvcr.io and data.forgejo.org give the docker datasource no release timestamps, so updates sat in Pending Status Checks forever (2026-10-13). ghcr.io images come from the GitHub repo of the same owner/name and are tagged like its releases; a future one whose repo differs fails its lookup loudly. Only two-level ghcr paths: deeper ones are OCI Helm charts with no such repo. Excluded: mbologna's images, digest-only pins, and every tag@sha256 pin (matchJsonata, in parts 1-5): after an override the digest comes from the new datasource, a git commit SHA, which Renovate wrote into ghcr.io/astral-sh/uv:0.12.24@5411378... and broke the builds (2026-10-21); such pins stay on the docker datasource. This part: vX.Y.Z pins.",
       "matchDatasources": [
         "docker"
       ],
@@ -1056,7 +1057,7 @@
       "minimumReleaseAge": "3 days"
     },
     {
-      "description": "Docker versioning for node images (node:<version>-<variant>), overriding config:recommended's workarounds:nodeDockerVersioning, which sets node versioning with a versionCompatibility that strips the variant (-trixie, -alpine) off the releases. The custom.dockerhub-suffix datasource above keys each digest by the full tag, so a digest update for 24.22.1-trixie found no release and failed with 'Could not determine new digest'. Docker versioning keeps the variant as the compatibility suffix. It also treats every Node major as stable, odd ones included; a major is a manual-review update anyway.",
+      "description": "Docker versioning for node images (node:<version>-<variant>), overriding config:recommended's workarounds:nodeDockerVersioning, which sets node versioning with a versionCompatibility that strips the variant (-trixie, -alpine) off the releases. The custom.dockerhub-suffix datasource above keys each digest by the full tag, so a digest update for 24.22.1-trixie found no release and failed with 'Could not determine new digest'. Docker versioning keeps the variant as the compatibility suffix. It also treats every Node major as stable, odd ones included; a major waits out its 30 days anyway.",
       "matchDatasources": [
         "docker",
         "custom.dockerhub-suffix"
@@ -1106,7 +1107,7 @@
       "groupName": "opentofu"
     },
     {
-      "description": "uv: one PR per uv release for every place a repository pins it: uv from PyPI in requirements-uv.txt (hash-pinned, installed with pip in a Dockerfile's build stage), the uv image where a Dockerfile still copies it (ghcr.io/astral-sh/uv, looked up on GitHub releases as astral-sh/uv), the uv_build backend in pyproject.toml and the setup-uv version input. One PR a week, opened on Saturday or Sunday: the PyPI members would get that schedule from the non-major dependencies group anyway, and the setup-uv input from the github-actions group, so the whole group shares it. They are the same release, and separate PRs left a repository's image and build backend on different uv versions between merges. Dockerfiles take uv from PyPI because PyPI gives the release date the digest-pinned ghcr.io image lacks: that image's updates could not be age-gated and waited for a person in every repository (the date-less digest-pinned rule), while the PyPI uv waits out the usual age gate and automerges; the pip_requirements manager refreshes the hashes. After the ghcr.io override rules, which must not lose the image's lookup. Where the maintenance group applies (every repository but infra; see that rule) these updates ride in its PR instead, so this group only takes effect in infra.",
+      "description": "uv: one PR per uv release for every place a repository pins it: uv from PyPI in requirements-uv.txt (hash-pinned, installed with pip in a Dockerfile's build stage), the uv image where a Dockerfile still copies it (ghcr.io/astral-sh/uv, looked up on GitHub releases as astral-sh/uv), the uv_build backend in pyproject.toml and the setup-uv version input. One PR a week, opened on Saturday or Sunday: the PyPI members would get that schedule from the non-major dependencies group anyway, and the setup-uv input from the github-actions group, so the whole group shares it. They are the same release, and separate PRs left a repository's image and build backend on different uv versions between merges. Dockerfiles take uv from PyPI because PyPI gives the release date the digest-pinned ghcr.io image lacks: that image's updates could not be age-gated (they waited for a person in every repository until 2026-12-10, and are held undated since), while the PyPI uv waits out the usual age gate and automerges; the pip_requirements manager refreshes the hashes. After the ghcr.io override rules, which must not lose the image's lookup. Where the maintenance group applies (every repository but infra; see that rule) these updates ride in its PR instead, so this group only takes effect in infra.",
       "matchDepNames": [
         "uv",
         "ghcr.io/astral-sh/uv",
@@ -1179,7 +1180,7 @@
       ]
     },
     {
-      "description": "One maintenance PR a week per repository: every patch, minor and digest update that has no group of its own below, opened on Saturday or Sunday so it merges before Monday's release run (auto-release turns runtime changes into a maintenance release). It replaces the weekly groups above (GitHub Actions, the mbologna/.github pin, non-major PyPI and npm, uv, OpenTofu, dev tooling, Terraform providers, pre-commit hooks, Helm charts), which were up to eight weekly PRs and pipelines per repository; members that must move together (uv's PyPI package, build backend and setup-uv input) still do, on one branch. Placed after them, so it wins. What stays out: the hugo and python groups and the Docker base images group, placed after this rule so they win (a repository adds its own pins to the hugo group; a language version or a base-image rebuild gets its own PR and its own green CI; a rebuild is not held for the weekend because its merge is what releases a CVE fix); majors, which keep one PR each (the major rules at the end set groupName null or leave them ungrouped); security fixes, whose vulnerabilityAlerts block is applied last with groupName null and no schedule; lock file maintenance, always its own branch. Never automerge and manual review in one branch: the name depends on the label, so an update that a rule sends to a person (the manual-review label, which every manual rule sets, in this preset and in the repositories) lands in a separate 'maintenance, manual review' PR, and the preset's own manual rules after this one take updates out of every group. A repository rule that turns automerge off must also set the manual-review label, or the whole maintenance PR waits for a person. updateNotScheduled false: the branch is only rebuilt on the schedule days, so an update released on a Tuesday doesn't restart the PR's CI until the weekend. Not infra, which merges one PR per app in its own window and keeps the narrower groups.",
+      "description": "One maintenance PR a week per repository: every patch, minor and digest update that has no group of its own below, opened on Saturday or Sunday so it merges before Monday's release run (auto-release turns runtime changes into a maintenance release). It replaces the weekly groups above (GitHub Actions, the mbologna/.github pin, non-major PyPI and npm, uv, OpenTofu, dev tooling, Terraform providers, pre-commit hooks, Helm charts), which were up to eight weekly PRs and pipelines per repository; members that must move together (uv's PyPI package, build backend and setup-uv input) still do, on one branch. Placed after them, so it wins. What stays out: the hugo and python groups and the Docker base images group, placed after this rule so they win (a repository adds its own pins to the hugo group; a language version or a base-image rebuild gets its own PR and its own green CI; a rebuild is not held for the weekend because its merge is what releases a CVE fix); majors, which keep one PR each (the major rules at the end set groupName null or leave them ungrouped); security fixes, whose vulnerabilityAlerts block is applied last with groupName null and no schedule; lock file maintenance, always its own branch. The slug still splits by label (automerge or manual-review), so an update a rule ever sent to a person would get a branch of its own instead of holding the whole PR; no rule does since 2026-12-10 (no manual reviews). updateNotScheduled false: the branch is only rebuilt on the schedule days, so an update released on a Tuesday doesn't restart the PR's CI until the weekend. Not infra, which merges one PR per app in its own window and keeps the narrower groups.",
       "matchRepositories": [
         "!mbologna/infra"
       ],
@@ -1242,7 +1243,7 @@
       "commitMessageExtra": "from {{currentValue}} to {{newValue}} ({{updateType}})"
     },
     {
-      "description": "Lock file maintenance automerges where the package manager holds the refresh to releases at least 7 days old: npm (install --before), Poetry (POETRY_SOLVER_MIN_RELEASE_AGE), uv.lock under pep621, whose consumers all set [tool.uv] exclude-newer = \"7 days\", and pip-compile, whose lock Renovate regenerates with the command in its header, so a repository that enables the pip-compile manager compiles with uv pip compile --exclude-newer P7D. A repository whose lock lacks that setting must add it before relying on this rule. Composer, cargo, bundler and the rest take whatever is newest, so they keep the manual review at the end.",
+      "description": "Lock file maintenance automerges where the package manager holds the refresh to releases at least 7 days old: npm (install --before), Poetry (POETRY_SOLVER_MIN_RELEASE_AGE), uv.lock under pep621, whose consumers all set [tool.uv] exclude-newer = \"7 days\", and pip-compile, whose lock Renovate regenerates with the command in its header, so a repository that enables the pip-compile manager compiles with uv pip compile --exclude-newer P7D. A repository whose lock lacks that setting must add it before relying on this rule. Composer, cargo, bundler and the rest take whatever is newest, so their lock refresh is off (the rule at the end).",
       "matchManagers": [
         "npm",
         "poetry",
@@ -1276,7 +1277,7 @@
       ]
     },
     {
-      "description": "Majors automerge after the 30-day hold, on green CI, in every repository (decided 2026-11-16, as mbologna/infra since 2026-11-14): CI runs the new major before the merge, and the 30 days let the ecosystem report breakage first. The denylist rule right after holds the majors that migrate data or change how a system networks, stores, authenticates, decrypts, backs up or upgrades. groupName null: each major gets its own PR, never a group's major branch; a repository's lock-step group comes later and still keeps its majors together.",
+      "description": "Majors automerge after the 30-day hold, on green CI, in every repository and for every package (decided 2026-11-16 with a denylist of majors that waited for a person, which went on 2026-12-10: no manual reviews, the age gate and each repository's CI decide, plus automated guards where CI alone cannot see a trap, such as infra's check that hotel's Kubernetes minor is one its Talos supports). CI runs the new major before the merge, and the 30 days let the ecosystem report breakage first. groupName null: each major gets its own PR, never a group's major branch; a repository's lock-step group comes later and still keeps its majors together.",
       "matchUpdateTypes": [
         "major"
       ],
@@ -1284,103 +1285,6 @@
       "labels": [
         "dependencies",
         "automerge"
-      ],
-      "groupName": null
-    },
-    {
-      "description": "Majors that wait for a person (the shared denylist, 2026-11-16): databases, cluster plumbing (storage, networking, ingress, GitOps, certificates, secrets, upgrades), infrastructure-as-code and backup and auth tools, whose majors migrate state or change how a system networks, stores, authenticates, decrypts, backs up or upgrades. My own packages are excluded (their repository reviewed the major). mbologna/infra keeps its own, larger denylist (its renovate.json), so this rule skips it: prBodyNotes are appended across rules and a later automerge rule could not take the note back. The manual rules come last and nothing after them turns automerge back on, so the label and the PR note agree with what happens. groupName null: a held major gets its own PR.",
-      "matchUpdateTypes": [
-        "major"
-      ],
-      "matchRepositories": [
-        "!mbologna/infra"
-      ],
-      "matchPackageNames": [
-        "/postgres/",
-        "/mysql/",
-        "/mariadb/",
-        "/redis/",
-        "/valkey/",
-        "/mongo/",
-        "/elasticsearch/",
-        "/opensearch/",
-        "/clickhouse/",
-        "/longhorn/",
-        "/metallb/",
-        "/traefik/",
-        "/ingress-nginx/",
-        "/argo-?cd/",
-        "/argoproj/",
-        "/cert-manager/",
-        "/external-secrets/",
-        "/external-dns/",
-        "/tailscale/",
-        "/system-upgrade-controller/",
-        "/descheduler/",
-        "/kured/",
-        "/gateway-api/",
-        "/gateway-helm/",
-        "/envoyproxy/",
-        "/cilium/",
-        "/calico/",
-        "/flannel/",
-        "/coredns/",
-        "/k3s/",
-        "/rke2/",
-        "/rancher/",
-        "/cluster-api/",
-        "/fleet/",
-        "/kustomize-sops/",
-        "/getsops\\/sops/",
-        "/opentofu/",
-        "/hashicorp\\/terraform$/",
-        "/restic/",
-        "/rclone/",
-        "/borg/",
-        "/kopia/",
-        "/velero/",
-        "/keycloak/",
-        "/authelia/",
-        "/authentik/",
-        "/tinyauth/",
-        "/oauth2-proxy/",
-        "!**/mbologna/**",
-        "!mbologna/**"
-      ],
-      "automerge": false,
-      "reviewers": [
-        "mbologna"
-      ],
-      "labels": [
-        "dependencies",
-        "manual-review"
-      ],
-      "prBodyNotes": [
-        "**Why this waits for you:** a major on the shared denylist (mbologna/.github renovate-config.json): its upgrades can migrate data or a database, or change networking, storage, auth, secrets, backups or upgrades. It waited 30 days; read the release notes and the migration guide before merging."
-      ],
-      "groupName": null
-    },
-    {
-      "description": "Terraform provider majors wait for a person, except where CI plans the change against the live deployment and fails on any planned change (mbologna/infra; k3s-oci was exempt while a deployment of it was planned in CI, which ended in 2026-11): elsewhere only tofu validate runs, which says nothing about what the provider would do to real resources.",
-      "matchUpdateTypes": [
-        "major"
-      ],
-      "matchDatasources": [
-        "terraform-provider"
-      ],
-      "matchRepositories": [
-        "!mbologna/infra"
-      ],
-      "automerge": false,
-      "reviewers": [
-        "mbologna"
-      ],
-      "labels": [
-        "dependencies",
-        "manual-review"
-      ],
-      "prBodyNotes": [
-        "**Why this waits for you:** a Terraform provider major in a repository whose CI does not plan against real resources. Plan it before merging; it should show no changes."
       ],
       "groupName": null
     },
@@ -1395,7 +1299,7 @@
       "enabled": false
     },
     {
-      "description": "mcr.microsoft.com images (.NET SDK and runtime), digest-pinned or not, from MCR's dated catalog (custom.mcr-tags), whose digests are the ones a pull resolves: the registry's tag list has no dates, so every update waived its age gate and waited for a person (the date-less digest-pinned rule below), and the waiver became a repository problem on the dashboard (2026-12). With dates they take the usual age gates. Before that rule, which no longer matches once the datasource has changed.",
+      "description": "mcr.microsoft.com images (.NET SDK and runtime), digest-pinned or not, from MCR's dated catalog (custom.mcr-tags), whose digests are the ones a pull resolves: the registry's tag list has no dates, so every update waived its age gate and waited for a person, and the waiver became a repository problem on the dashboard (2026-12). With dates they take the usual age gates.",
       "matchDatasources": [
         "docker"
       ],
@@ -1406,35 +1310,7 @@
       "overridePackageName": "{{replace '^mcr\\.microsoft\\.com/' '' packageName}}"
     },
     {
-      "description": "Date-less registries, digest-pinned: ghcr.io tag@sha256 pins stay on the docker datasource (parts 1-5 skip them), which resolves real image digests but gives no release dates. Any ghcr.io path depth, unlike parts 1-2, which need the two-level owner/repo mapping: ghcr.io/sigstore/cosign/cosign sat in Pending Status Checks for good when this rule matched two levels only (2026-11-25). Images pushed unchanged to a dated registry are looked up there instead (the mirrored rules) and never reach this rule. For the rest, a version bump cannot be age-gated: it opens a PR for a person to review instead of sitting in Pending Status Checks unseen; a tag-only pin dated from the image's GitHub releases (parts 1-2) avoids that. GitHub's Packages API, which dates every ghcr.io version for a token with read:packages, cannot serve as a custom datasource here (checked 2026-12-05): a custom datasource reads a single page, the newest 100 versions, which untagged and per-commit builds fill for busy images (a week of builds with no release tag on it), and the API has no filter by tag. Same-tag digest updates keep the digest rules. groupName null: a version bump that waits for a person gets its own PR, so it never joins the maintenance group. 0 days, not a waived gate (timestamp-optional): the person is the gate, and a waiver put 'Some release(s) did not have a releaseTimestamp' among the dashboard's repository problems on every run (2026-12).",
-      "matchDatasources": [
-        "docker"
-      ],
-      "matchPackageNames": [
-        "/^ghcr\\.io//",
-        "!ghcr.io/mbologna/**"
-      ],
-      "matchJsonata": [
-        "$exists(currentDigest)"
-      ],
-      "matchUpdateTypes": [
-        "major",
-        "minor",
-        "patch"
-      ],
-      "minimumReleaseAge": "0 days",
-      "automerge": false,
-      "labels": [
-        "dependencies",
-        "manual-review"
-      ],
-      "prBodyNotes": [
-        "**Why this waits for you:** the registry gives no release dates, so no age gate could apply. Read the upstream release notes before merging."
-      ],
-      "groupName": null
-    },
-    {
-      "description": "Lock file maintenance for package managers that cannot hold a refresh to releases at least 7 days old (cargo, bundler, ...): a person merges it, once a month (days 1-3, so the GitHub app gets more than one chance to open it). npm, Poetry, pep621 (uv.lock) and pip-compile locks are gated and automerge (the lock file rule above, and repository rules).",
+      "description": "Lock file maintenance for package managers that cannot hold a refresh to releases at least 7 days old (cargo, bundler, composer, ...): off. A refresh there could bring in a release published today, with no age gate and no person to review it (no manual reviews since 2026-12-10); each dependency still updates on its own, age-gated. npm, Poetry, pep621 (uv.lock) and pip-compile locks hold to 7-day-old releases and automerge (the lock file rule above). No repository used such a manager on 2026-12-10.",
       "matchUpdateTypes": [
         "lockFileMaintenance"
       ],
@@ -1444,38 +1320,7 @@
         "!pep621",
         "!pip-compile"
       ],
-      "schedule": [
-        "* * 1-3 * *"
-      ],
-      "automerge": false,
-      "reviewers": [
-        "mbologna"
-      ],
-      "labels": [
-        "dependencies",
-        "manual-review"
-      ],
-      "prBodyNotes": [
-        "**Why this waits for you:** this package manager cannot hold a lock refresh to releases at least 7 days old, so it may bring in a release published today."
-      ]
-    },
-    {
-      "description": "Dependencies pinned to a branch's commit (the git-refs datasource: a '# renovate:' comment names the branch, and the new HEAD comes as a digest update). A commit has no release date, so no age gate can hold it, and it would automerge as soon as CI passed. A person reviews each one. A GitHub branch can move to custom.github-commits instead (next rule): its commits carry dates, so they wait out the age gate and automerge. A repository can group them and give them a weekly schedule. groupName null: each one gets its own PR (a repository rule that groups them comes later and wins), never the maintenance group's.",
-      "matchDatasources": [
-        "git-refs"
-      ],
-      "automerge": false,
-      "reviewers": [
-        "mbologna"
-      ],
-      "labels": [
-        "dependencies",
-        "manual-review"
-      ],
-      "prBodyNotes": [
-        "**Why this waits for you:** a new commit on a branch the repository follows. It has no release, no release date and no age gate; read the upstream commits before merging."
-      ],
-      "groupName": null
+      "enabled": false
     },
     {
       "description": "Dependencies pinned to a GitHub branch's commit through custom.github-commits: every commit has its committer date, so it waits 7 days like a release before the update moves to it, and then automerges on green CI. A bad or hostile push to the followed branch gets a week to be noticed and reverted. Replaces git-refs, whose commits have no dates and so waited for a manual review; bitlbee-container moved over on 2026-12-05.",
@@ -1500,5 +1345,6 @@
       ],
       "groupName": "stylelint"
     }
-  ]
+  ],
+  "automerge": true
 }
