@@ -1121,6 +1121,20 @@
       "minimumReleaseAgeBehaviour": "timestamp-optional"
     },
     {
+      "description": "My own npm packages, the TheLounge plugin and theme (built into thelounge-patched): own builds like the images above, so the 1-minute floor. npm names are unscoped and carry no mbologna/, so they are listed by exact name; only my npm account can publish them, so the names are safe to trust. The source URL condition is not what trusts them (a package's own metadata sets it, so it could be faked): it narrows the rule further and tells renovate-alert's age checks the rule is for own builds. npm dates every release, so no timestamp-optional.",
+      "matchDatasources": [
+        "npm"
+      ],
+      "matchPackageNames": [
+        "thelounge-plugin-apprise-push",
+        "thelounge-theme-chat"
+      ],
+      "matchSourceUrls": [
+        "https://github.com/mbologna/**"
+      ],
+      "minimumReleaseAge": "1 minute"
+    },
+    {
       "description": "kustomize release tags are kustomize/vX.Y.Z (the repo also tags api/, cmd/config/, kyaml/ modules). Without extractVersion no tag parses as a version and a kustomize version pinned from github-releases never gets an update.",
       "matchDepNames": [
         "kubernetes-sigs/kustomize"
