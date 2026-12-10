@@ -421,6 +421,9 @@ npm-publish: publishes the tagged version to npm with provenance. Inputs:
 `node_version`, `package_manager`. The caller runs it on the tag build that
 auto-release dispatches.
 
+Both default `node_version` to a Node.js major Renovate moves, age-gated like
+any other update; `lts/*` moved on a release's first day.
+
 ### terraform-ci.yml
 
 Terraform and OpenTofu fmt and validate, tflint, yamllint, actionlint, a Trivy
@@ -429,6 +432,10 @@ config scan and optional ShellCheck. Inputs: `terraform_version`,
 `shellcheck_files`. tflint uses the repository root's `.tflint.hcl`, if any, for
 every module directory; yamllint checks `gitops/` and `.github/workflows/`,
 whichever exist.
+
+`terraform_version` and `opentofu_version` default to exact releases Renovate
+moves, age-gated; a range such as `~> 1.9` installed each release on its
+first day.
 
 ### commits.yml
 

@@ -7,7 +7,7 @@ on:
         description: Node.js version (used when node_versions matrix is not set)
         required: false
         type: string
-        default: lts/*
+        default: "26"
       node_versions:
         description: JSON array of Node.js versions for matrix builds, e.g. '["18.x","20.x","22.x"]'
         required: false
