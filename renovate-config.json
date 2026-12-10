@@ -623,14 +623,15 @@
       "commitMessageExtra": "{{#if currentValue}}from {{currentValue}} to {{newValue}}{{else}}to {{newVersion}}{{/if}} ({{updateType}})"
     },
     {
-      "description": "pip-compile lock refresh: the preset's lock file wording (maintain lock files). Renovate's pip-compile manager defaults the action to 'Refresh pip-compile outputs', whose capital fails a commitlint subject-case check. A package rule, because the manager's own default applies after the top-level lockFileMaintenance block.",
+      "description": "pip-compile lock refresh: the preset's lock file wording (maintain lock files) and branch. Renovate's pip-compile manager defaults the action to 'Refresh pip-compile outputs', whose capital fails a commitlint subject-case check, and the branch to its own renovate/pip-compile-refresh, so a repository with another lock file got two PRs both titled 'maintain lock files', each a CI run and a merge (infra, 2026-12-10); the shared branch topic makes it one PR. A package rule, because the manager's own default applies after the top-level lockFileMaintenance block.",
       "matchManagers": [
         "pip-compile"
       ],
       "matchUpdateTypes": [
         "lockFileMaintenance"
       ],
-      "commitMessageAction": "maintain"
+      "commitMessageAction": "maintain",
+      "branchTopic": "lock-file-maintenance"
     },
     {
       "description": "pep621/poetry (pyproject.toml; pep621 also updates uv.lock, uv is not a Renovate manager): pip/ prefix, use resolved versions, include update type",
