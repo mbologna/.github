@@ -456,7 +456,9 @@ in the pull request.
 `renovate-config-validate.yml` is not reusable: it validates
 `renovate-config.json` when it changes here, and fails on a rule that waives
 the age gate (`minimumReleaseAgeBehaviour: timestamp-optional`) outside
-security fixes, lock file maintenance, digest updates and own builds.
+security fixes, lock file maintenance, digest updates and own builds, or that
+sends updates to a person (`automerge: false`, the `manual-review` label,
+reviewers, dashboard approval).
 
 ## Why not an existing tool
 
