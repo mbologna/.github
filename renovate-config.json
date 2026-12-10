@@ -128,11 +128,11 @@
       ]
     },
     "mcr-tags": {
-      "description": "Microsoft Artifact Registry (mcr.microsoft.com) catalog API, /api/v1/catalog/<name>/tags: every tag in one anonymous response, each with its manifest digest and lastModifiedDate (when the tag last moved, as Docker Hub's tag_last_pushed). The registry's own tag list has no dates, so .NET updates held every patch in Pending Status Checks, then waited for a person (2026-11). Only multi-arch manifest lists with version-like tags (11.0.1-alpine3.24, not the -amd64 per-architecture ones) become releases; their digest is the one a pull resolves (checked 2026-12-09). packageName is the path under mcr.microsoft.com (dotnet/runtime).",
+      "description": "Microsoft Artifact Registry (mcr.microsoft.com) catalog API, /api/v1/catalog/<name>/tags: every tag in one anonymous response, each with its manifest digest and lastModifiedDate (when the tag last moved, as Docker Hub's tag_last_pushed). The registry's own tag list has no dates, so .NET updates held every patch in Pending Status Checks, then waited for a person (2026-11). Every version-like tag becomes a release, single-architecture manifests included: the retired powershell images are nothing else, so a filter on manifest lists left restic-backup's pin with no release and its digest check failing (2026-12-10). The per-architecture tags of multi-arch images (11.0.1-alpine3.24-amd64) carry their own suffix, which docker versioning never offers in place of another. Each digest is the one a pull resolves (checked 2026-12-09 and 2026-12-10). packageName is the path under mcr.microsoft.com (dotnet/runtime).",
       "defaultRegistryUrlTemplate": "https://mcr.microsoft.com/api/v1/catalog/{{packageName}}/tags?reg=mar",
       "format": "json",
       "transformTemplates": [
-        "{\"releases\": [$[$contains(name, /^v?[0-9]+[.][0-9]+/) and $contains(manifestType, /manifest[.]list|image[.]index/)].{\"version\": name, \"releaseTimestamp\": lastModifiedDate, \"digest\": digest}]}"
+        "{\"releases\": [$[$contains(name, /^v?[0-9]+[.][0-9]+/)].{\"version\": name, \"releaseTimestamp\": lastModifiedDate, \"digest\": digest}]}"
       ]
     },
     "lscr-linuxserver": {
