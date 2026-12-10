@@ -1113,19 +1113,29 @@
       "versionCompatibility": null
     },
     {
-      "description": "Any image or package published under mbologna/ (any registry, any depth, including future ones): an own build, not an external release, so no stability wait (1 minute, not 0 days: 0 days normalises to null, no stability status is posted and automerge blocks forever). timestamp-optional because some of these lookups have no dates: ghcr.io and registry.gitlab.com list tags without them, and only infra dates its own images, through GitHub's Packages API and GitLab's registry API (its own custom datasources, which the hosted Renovate app can't use). Elsewhere a missing date would hold an own build for good. The name match is what makes this safe: only my accounts can publish under mbologna/.",
+      "description": "My own builds: anything published under my mbologna namespace, on the hosts where that namespace is mine (Docker Hub, which short names such as mbologna/x also mean, GitHub and its ghcr.io registry, GitLab and its registry, Codeberg). An own build, not an external release, so no stability wait (1 minute, not 0 days: 0 days normalises to null, no stability status is posted and automerge blocks forever). The names are anchored to the owner position: mbologna anywhere in a name (another account's ghcr.io/x/mbologna/y, a GitLab subgroup, quay.io/mbologna, where the namespace isn't mine) would let someone else's package skip the wait. timestamp-optional because some of these lookups have no dates: ghcr.io and registry.gitlab.com list tags without them, and only infra dates its own images, through GitHub's Packages API and GitLab's registry API (its own custom datasources, which the hosted Renovate app can't use). Elsewhere a missing date would hold an own build for good. The anchored names are what make this safe: only my accounts can publish under them.",
       "matchPackageNames": [
-        "**/mbologna/**"
+        "mbologna/**",
+        "docker.io/mbologna/**",
+        "ghcr.io/mbologna/**",
+        "registry.gitlab.com/mbologna/**",
+        "github.com/mbologna/**",
+        "gitlab.com/mbologna/**",
+        "codeberg.org/mbologna/**",
+        "https://github.com/mbologna/**",
+        "https://gitlab.com/mbologna/**",
+        "https://codeberg.org/mbologna/**"
       ],
       "minimumReleaseAge": "1 minute",
       "minimumReleaseAgeBehaviour": "timestamp-optional"
     },
     {
-      "description": "My own npm packages, the TheLounge plugin and theme (built into thelounge-patched): own builds like the images above, so the 1-minute floor. npm names are unscoped and carry no mbologna/, so they are listed by exact name; only my npm account can publish them, so the names are safe to trust. The source URL condition is not what trusts them (a package's own metadata sets it, so it could be faked): it narrows the rule further and tells renovate-alert's age checks the rule is for own builds. npm dates every release, so no timestamp-optional.",
+      "description": "My own npm packages (the shared commitlint config, the TheLounge plugin and theme): own builds like the ones above, so the 1-minute floor. npm names are unscoped and carry no mbologna/ owner, so they are listed by exact name; only my npm account can publish them, so the names are safe to trust. The source URL condition is not what trusts them (a package's own metadata sets it, so it could be faked): it narrows the rule further and tells renovate-alert's age checks the rule is for own builds. npm dates every release, so no timestamp-optional.",
       "matchDatasources": [
         "npm"
       ],
       "matchPackageNames": [
+        "commitlint-config-mbologna",
         "thelounge-plugin-apprise-push",
         "thelounge-theme-chat"
       ],
