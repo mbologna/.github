@@ -153,3 +153,44 @@ jobs:
           if bad:
               sys.exit("Give the source a dated lookup, minimumReleaseAge 0 days, or manual review instead.")
           print("no waived age gates")
+
+      # No update waits for a person (2026-12-10): the age gate and each
+      # repository's CI decide, and an undated update is held in Pending
+      # Status Checks until it gets a dated source. A rule that turns
+      # automerge off, labels manual-review, requests reviewers or wants
+      # dashboard approval brings manual reviews back.
+      - name: No manual reviews
+        if: steps.scope.outputs.validate == 'true'
+        shell: python3 {0}
+        run: |
+          import json, sys
+
+          def asks_for_a_person(rule):
+              found = []
+              if rule.get("automerge") is False:
+                  found.append("automerge false")
+              if "manual-review" in rule.get("labels", []) + rule.get("addLabels", []):
+                  found.append("manual-review label")
+              if rule.get("reviewers"):
+                  found.append("reviewers")
+              if rule.get("dependencyDashboardApproval"):
+                  found.append("dashboard approval")
+              return found
+
+          bad = []
+          for path in ("renovate-config.json", "renovate.json"):
+              config = json.load(open(path))
+              if found := asks_for_a_person(config):
+                  bad.append(f"{path}: top level: {', '.join(found)}")
+              for key, value in config.items():
+                  if isinstance(value, dict) and (found := asks_for_a_person(value)):
+                      bad.append(f"{path}: {key}: {', '.join(found)}")
+              for i, rule in enumerate(config.get("packageRules", [])):
+                  if found := asks_for_a_person(rule):
+                      matchers = {k: v for k, v in rule.items() if k.startswith("match")}
+                      bad.append(f"{path}: packageRules[{i}] {json.dumps(matchers)}: {', '.join(found)}")
+          for line in bad:
+              print(f"::error::sends updates to a person: {line}")
+          if bad:
+              sys.exit("Let the age gate and CI decide, add an automated check, or hold an undated update instead.")
+          print("no manual reviews")
