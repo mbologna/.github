@@ -1113,7 +1113,7 @@
       "versionCompatibility": null
     },
     {
-      "description": "Any image published under mbologna/ (any registry, any depth, including future ones): an own build, not an external release, so no stability wait (1 minute, not 0 days: 0 days normalises to null, no stability status is posted and automerge blocks forever). timestamp-optional because registry.gitlab.com and ghcr.io have no tag timestamps, so the gate could never be met (2026-10-12).",
+      "description": "Any image or package published under mbologna/ (any registry, any depth, including future ones): an own build, not an external release, so no stability wait (1 minute, not 0 days: 0 days normalises to null, no stability status is posted and automerge blocks forever). timestamp-optional because some of these lookups have no dates: ghcr.io and registry.gitlab.com list tags without them, and only infra dates its own images, through GitHub's Packages API and GitLab's registry API (its own custom datasources, which the hosted Renovate app can't use). Elsewhere a missing date would hold an own build for good. The name match is what makes this safe: only my accounts can publish under mbologna/.",
       "matchPackageNames": [
         "**/mbologna/**"
       ],
