@@ -195,6 +195,20 @@
       "extractVersionTemplate": "^v(?<version>.+)$"
     },
     {
+      "description": "Terraform version passed to the reusable terraform-ci workflow (terraform_version: input in callers, default: under the terraform_version input here). The default was the range ~> 1.9 until 2026-12-10, so a caller without a version got each Terraform release on its release day, with no age gate.",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/(^|/)\\.github/workflows/[^/]+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "terraform_version:\\s*['\"]?(?<currentValue>\\d+\\.\\d+\\.\\d+)['\"]?",
+        "terraform_version:\\n(?:[ \\t]+.*\\n){0,4}?[ \\t]+default:\\s*['\"]?(?<currentValue>\\d+\\.\\d+\\.\\d+)['\"]?"
+      ],
+      "depNameTemplate": "hashicorp/terraform",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
       "description": "Python version passed to the reusable python-ci workflow (python_version: input in callers, default: under the python_version input here). Looked up like setup-python's own python-version input (actions/python-versions releases), so it joins the python group with the Dockerfile's base image and CI tests the version that ships. npm versioning keeps a two-part value two-part (3.14 to 3.15).",
       "customType": "regex",
       "managerFilePatterns": [
@@ -263,13 +277,14 @@
       "datasourceTemplate": "github-releases"
     },
     {
-      "description": "Node.js version passed to the reusable node-ci workflow (node_version: input in callers), looked up like setup-node's own node-version input (actions/node-versions releases). npm versioning keeps a one-part value one-part (24 to 26). A new Node major is a major update, so it waits for a person; lts/* is not matched and keeps floating.",
+      "description": "Node.js version passed to the reusable node-ci workflow (node_version: input in callers, default: under the node_version input here), looked up like setup-node's own node-version input (actions/node-versions releases). npm versioning keeps a one-part value one-part (24 to 26). A new Node major is a major update: it automerges after its age gate and CI like any other. The default was lts/* until 2026-12-10, which moved on the day of a release with no age gate.",
       "customType": "regex",
       "managerFilePatterns": [
         "/(^|/)\\.github/workflows/[^/]+\\.ya?ml$/"
       ],
       "matchStrings": [
-        "node_version:\\s*['\"]?(?<currentValue>\\d+(?:\\.\\d+){0,2})['\"]?"
+        "node_version:\\s*['\"]?(?<currentValue>\\d+(?:\\.\\d+){0,2})['\"]?",
+        "node_version:\\n(?:[ \\t]+.*\\n){0,4}?[ \\t]+default:\\s*['\"]?(?<currentValue>\\d+(?:\\.\\d+){0,2})['\"]?"
       ],
       "depNameTemplate": "node",
       "packageNameTemplate": "actions/node-versions",
@@ -834,7 +849,7 @@
       "overridePackageName": "amir20/dozzle"
     },
     {
-      "description": "Docker Hub images with >1,000 tags, part 3 (suffixed or floating tags, some tag@digest pinned; python, nginx, docker, nginx-unprivileged, node, golang, debian, catthehacker/ubuntu): the custom dockerhub-suffix datasource. Their release date is the tag's last push, so a floating tag such as 3.15-alpine ages from its latest rebuild, the same as any smaller Docker Hub image. The Hub API wants namespace/name: strip docker.io/ and prefix official images with library/.",
+      "description": "Docker Hub images with >1,000 tags, part 3 (suffixed or floating tags, some tag@digest pinned; python, nginx, docker, nginx-unprivileged, node, golang, debian, catthehacker/ubuntu, anchore/syft, regclient/regctl): the custom dockerhub-suffix datasource. Their release date is the tag's last push, so a floating tag such as 3.15-alpine ages from its latest rebuild, the same as any smaller Docker Hub image. The Hub API wants namespace/name: strip docker.io/ and prefix official images with library/.",
       "matchDatasources": [
         "docker"
       ],
@@ -853,7 +868,11 @@
         "docker.io/library/golang",
         "debian",
         "docker.io/library/debian",
-        "catthehacker/ubuntu"
+        "catthehacker/ubuntu",
+        "anchore/syft",
+        "docker.io/anchore/syft",
+        "regclient/regctl",
+        "docker.io/regclient/regctl"
       ],
       "overrideDatasource": "custom.dockerhub-suffix",
       "overridePackageName": "{{replace '^([^/]+)$' 'library/$1' (replace '^docker\\.io/' '' packageName)}}:{{replace '^v?[0-9][0-9.]*' '' currentValue}}"

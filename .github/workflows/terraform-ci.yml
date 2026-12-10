@@ -4,10 +4,10 @@ on:
   workflow_call:
     inputs:
       terraform_version:
-        description: Terraform version constraint
+        description: Terraform version
         required: false
         type: string
-        default: "~> 1.9"
+        default: "1.17.3"
       opentofu_version:
         description: OpenTofu version
         required: false

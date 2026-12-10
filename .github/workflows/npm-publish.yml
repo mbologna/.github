@@ -7,7 +7,7 @@ on:
         description: Node.js version
         required: false
         type: string
-        default: lts/*
+        default: "26"
       package_manager:
         description: Package manager to use (npm or yarn)
         required: false
