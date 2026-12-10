@@ -164,7 +164,6 @@ Each rule in [`renovate-config.json`](renovate-config.json) carries a
 |---|---|
 | Weekly groups and lock file maintenance | Saturday or Sunday (`* * * * 0,6`), so a batch merges before the Monday 06:00 release run that ships it |
 | Security fixes (`vulnerabilityAlerts`) | At any time, with no age gate |
-| Lock file refresh for package managers without an age gate (cargo, bundler, ...) | Days 1-3 of each month, for a person to merge |
 | Everything else | At any time, once its age gate passes |
 
 Automerge has no schedule (`automergeSchedule: at any time`): the forge
@@ -226,6 +225,21 @@ dates) holds every update for a manual review. The pin's `# renovate:` comment
 carries `datasource=custom.github-commits depName=<owner/repo>
 branch=<default branch> version=1.0.<date>` next to the SHA, read by the
 repository's own regex manager (bitlbee-container's Dockerfile is an example).
+
+A floating Docker Hub tag (`13-slim`, `3.15-alpine`) is dated by its latest
+rebuild, so only its digest updates (the rebuilds) have a gate that can pass:
+3 days, above the 2-day digest policy. Its minor and major updates take the
+normal gates on a date that keeps resetting, so they are held. Track such a
+release from a dated source instead: a `.python-version` is looked up in
+actions/python-versions, and bitlbee-container takes the Debian major from
+endoflife.date. openSUSE Leap has a shared dated lookup,
+`custom.opensuse-leap`, and Leap images are capped below the legacy 42.x
+numbering.
+
+Each row of a Renovate PR's table carries a hidden comment in its Released
+cell (`<!-- ra manager=... datasource=... package=... source=... -->`), which
+renovate-alert reads to check, after the merge, that the update waited out its
+gate.
 
 renovate-alert reports these privately, through Apprise: it reads the logs of
 the self-hosted Renovate runs, and of a weekly lookup-only run on GitHub, whose
