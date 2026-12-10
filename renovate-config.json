@@ -1296,7 +1296,16 @@
         "digest"
       ],
       "matchPackageNames": [
-        "!**/mbologna/**"
+        "!mbologna/**",
+        "!docker.io/mbologna/**",
+        "!ghcr.io/mbologna/**",
+        "!registry.gitlab.com/mbologna/**",
+        "!github.com/mbologna/**",
+        "!gitlab.com/mbologna/**",
+        "!codeberg.org/mbologna/**",
+        "!https://github.com/mbologna/**",
+        "!https://gitlab.com/mbologna/**",
+        "!https://codeberg.org/mbologna/**"
       ],
       "groupName": "Docker base images"
     },
