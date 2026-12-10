@@ -876,6 +876,17 @@
       "overridePackageName": "projectsigstore/cosign"
     },
     {
+      "description": "Images on gcr.io itself (gcr.io/go-containerregistry/crane), digest-pinned or not, from gcr.io's own tag list (custom.gcr-tags), which dates every manifest and keys it by the digest a pull resolves: the docker datasource reads no dates from gcr.io, so updates of a tag@sha256 pin would wait for a person (the date-less digest-pinned rule) and a digest update would pass undated (2026-12-10 audit: ci-templates' crane). packageName is the path under gcr.io.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "/^gcr\\.io//"
+      ],
+      "overrideDatasource": "custom.gcr-tags",
+      "overridePackageName": "{{replace '^gcr\\.io/' '' packageName}}"
+    },
+    {
       "description": "Date-less registries, mirrored, part 4: own images that docker-ci.yml also pushes to Docker Hub (push_to_dockerhub), the same manifests under mbologna/<name>. GHCR gives no dates, so the own-builds rule's 1-minute floor was waived for every new tag, and each waiver ('Some release(s) did not have a releaseTimestamp') became a repository problem on the consumers' dashboards (2026-12). Add an image here once its Docker Hub repository holds every tag a consumer pins: a pin missing there fails its lookup.",
       "matchDatasources": [
         "docker"
