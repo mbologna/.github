@@ -193,14 +193,11 @@ lowest first:
 Lock file maintenance is always a branch of its own, on the same weekend
 schedule.
 
-A group never mixes updates that automerge with updates that wait for a
-person: one manual member would hold the whole PR. The maintenance group's
-name comes from the label, so an update whose rule sets the `manual-review`
-label lands in a separate `dependencies (maintenance, manual review)` PR. A
-repository rule that turns `automerge` off must therefore also set
-`labels: ["dependencies", "manual-review"]`, as every manual rule in the
-preset does. A repository rule with its own `groupName` comes after the
-preset's and wins.
+Every update automerges after its age gate and CI, so the weekly maintenance
+PR is one group on one branch (`renovate/maintenance`). A rule that turned
+`automerge` off would hold the whole group; the preset's CI rejects such a
+rule. A repository rule with its own `groupName` comes after the preset's and
+wins.
 
 The maintenance branch is rebuilt only on the schedule days
 (`updateNotScheduled: false`), so a release published midweek doesn't restart

@@ -1219,7 +1219,7 @@
       ]
     },
     {
-      "description": "pre-commit hook version bumps: one PR a week per repository, opened on Saturday or Sunday, like the other tooling groups. They only change local and CI checks. Digest updates keep their own manual rule (a moved tag). Where the maintenance group applies (every repository but infra; see that rule) these updates ride in its PR instead, so this group only takes effect in infra.",
+      "description": "pre-commit hook version bumps: one PR a week per repository, opened on Saturday or Sunday, like the other tooling groups. They only change local and CI checks. Digest updates (a moved tag under a SHA pin) are off: following one would defeat the pin. Where the maintenance group applies (every repository but infra; see that rule) these updates ride in its PR instead, so this group only takes effect in infra.",
       "matchManagers": [
         "pre-commit"
       ],
@@ -1247,7 +1247,7 @@
       ]
     },
     {
-      "description": "One maintenance PR a week per repository: every patch, minor and digest update that has no group of its own below, opened on Saturday or Sunday so it merges before Monday's release run (auto-release turns runtime changes into a maintenance release). It replaces the weekly groups above (GitHub Actions, the mbologna/.github pin, non-major PyPI and npm, uv, OpenTofu, dev tooling, Terraform providers, pre-commit hooks, Helm charts), which were up to eight weekly PRs and pipelines per repository; members that must move together (uv's PyPI package, build backend and setup-uv input) still do, on one branch. Placed after them, so it wins. What stays out: the hugo and python groups and the Docker base images group, placed after this rule so they win (a repository adds its own pins to the hugo group; a language version or a base-image rebuild gets its own PR and its own green CI; a rebuild is not held for the weekend because its merge is what releases a CVE fix); majors, which keep one PR each (the major rules at the end set groupName null or leave them ungrouped); security fixes, whose vulnerabilityAlerts block is applied last with groupName null and no schedule; lock file maintenance, always its own branch. The slug still splits by label (automerge or manual-review), so an update a rule ever sent to a person would get a branch of its own instead of holding the whole PR; no rule does since 2026-12-10 (no manual reviews). updateNotScheduled false: the branch is only rebuilt on the schedule days, so an update released on a Tuesday doesn't restart the PR's CI until the weekend. Not infra, which merges one PR per app in its own window and keeps the narrower groups.",
+      "description": "One maintenance PR a week per repository: every patch, minor and digest update that has no group of its own below, opened on Saturday or Sunday so it merges before Monday's release run (auto-release turns runtime changes into a maintenance release). It replaces the weekly groups above (GitHub Actions, the mbologna/.github pin, non-major PyPI and npm, uv, OpenTofu, dev tooling, Terraform providers, pre-commit hooks, Helm charts), which were up to eight weekly PRs and pipelines per repository; members that must move together (uv's PyPI package, build backend and setup-uv input) still do, on one branch. Placed after them, so it wins. What stays out: the hugo and python groups and the Docker base images group, placed after this rule so they win (a repository adds its own pins to the hugo group; a language version or a base-image rebuild gets its own PR and its own green CI; a rebuild is not held for the weekend because its merge is what releases a CVE fix); majors, which keep one PR each (the major rules at the end set groupName null or leave them ungrouped); security fixes, whose vulnerabilityAlerts block is applied last with groupName null and no schedule; lock file maintenance, always its own branch. Every update in it automerges (no manual reviews since 2026-12-10), so it is one group with one branch, renovate/maintenance. updateNotScheduled false: the branch is only rebuilt on the schedule days, so an update released on a Tuesday doesn't restart the PR's CI until the weekend. Not infra, which merges one PR per app in its own window and keeps the narrower groups.",
       "matchRepositories": [
         "!mbologna/infra"
       ],
@@ -1256,8 +1256,8 @@
         "patch",
         "digest"
       ],
-      "groupName": "{{#if (includes labels 'automerge')}}dependencies (maintenance){{else}}dependencies (maintenance, manual review){{/if}}",
-      "groupSlug": "{{#if (includes labels 'automerge')}}maintenance{{else}}maintenance-manual-review{{/if}}",
+      "groupName": "dependencies (maintenance)",
+      "groupSlug": "maintenance",
       "schedule": [
         "* * * * 0,6"
       ],
