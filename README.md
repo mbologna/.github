@@ -214,6 +214,16 @@ doesn't show it either. Give such a package a dated lookup: a `custom.*`
 datasource, `github-tags` for an image built from tagged sources, or
 `custom.dockerhub-suffix` for a Docker Hub image with more than 1,000 tags.
 
+Digest updates and lock file maintenance never carry a release date into
+their branch. A digest update's gate runs at lookup, against the newest
+release its tag matches, and keeps the update out of every branch until it
+passes. The branch then gets no `minimumReleaseAge` (the last package rule),
+so Renovate neither holds it for good nor logs "Some upgrade(s) did not have
+a releaseTimestamp", which the Dependency Dashboard lists as a repository
+problem. uv and pip-compile lock refreshes take their 7 days from the
+package manager (`exclude-newer`) and get no `minimumReleaseAge` either. npm
+and Poetry refreshes keep it, because Renovate passes it to them.
+
 A dependency built from a GitHub branch, pinned to a commit, uses
 `custom.github-commits` rather than `git-refs`. Each commit becomes a dated
 release, `1.0.<committer date>`, with its SHA as the digest. A new commit then

@@ -113,7 +113,7 @@
     }
   },
   "lockFileMaintenance": {
-    "description": "Weekly refresh (Saturday or Sunday, like the weekly groups) of every lock file to the newest versions the ranges allow, transitive ones included. Renovate posts no stability check for it, but hands minimumReleaseAge to two package managers: npm install --before=<now minus 7 days> and Poetry's POETRY_SOLVER_MIN_RELEASE_AGE, so npm and Poetry lock files take only releases at least 7 days old. uv.lock honours [tool.uv] exclude-newer (the uv consumers set 7 days). Those automerge (the lock file rule below); every other lock file takes whatever is newest: cargo, bundler and the rest get no lock refresh (the lock file rule at the end turns it off). timestamp-optional because the update has no release timestamp, so with the default the branch would stay pending.",
+    "description": "Weekly refresh (Saturday or Sunday, like the weekly groups) of every lock file to the newest versions the ranges allow, transitive ones included. Renovate hands minimumReleaseAge to two package managers: npm install --before=<now minus 7 days> and Poetry's POETRY_SOLVER_MIN_RELEASE_AGE, so npm and Poetry lock files take only releases at least 7 days old. uv.lock honours [tool.uv] exclude-newer (the uv consumers set 7 days). Those automerge (the lock file rule below); every other lock file takes whatever is newest: cargo, bundler and the rest get no lock refresh (the lock file rule at the end turns it off). timestamp-optional because the refresh has no release timestamp, so with the default its branch would stay pending; npm and Poetry keep the age (it is the one they are given) and with it Renovate's branch check, while uv and pip-compile refreshes drop both (the lock file age rule after the lock file automerge rule).",
     "enabled": true,
     "commitMessageAction": "maintain",
     "commitMessageTopic": "lock files",
@@ -326,7 +326,7 @@
       ]
     },
     {
-      "description": "Digest and pinDigest updates: 1-minute floor forces Renovate to post a stability check. 0 days normalises to null internally (no check posted = branch stays pending forever on repos without CI). timestamp-optional required because a digest update's branch carries no releaseTimestamp (the lookup-level gate ages it against its tag's latest release where the datasource gives dates, but that date never reaches the branch) \u2014 with the default 'require' behaviour the branch stability check would stay PENDING forever regardless of how many times Renovate runs. Every consumer runs at least one real check (its CI, or the pr-title workflow), so internalChecksAsSuccess is off: automerge waits for those checks.",
+      "description": "Digest and pinDigest updates: a 1-minute floor with timestamp-optional, for the lookup. There Renovate ages a digest update against the newest release its tag matches and, with internalChecksFilter strict (the default), keeps it out of every branch until the gate passes; the digest rules below set the real gates. A tag with no dated release (a branch ref such as mbologna/.github main, a ghcr.io or quay.io digest) has nothing to age against, and timestamp-optional lets its update through instead of holding it for good. The branch is not checked again: a digest update carries no releaseTimestamp into its branch, so the digest branch rule at the end clears minimumReleaseAge there. Such a branch gets no stability status, and every consumer runs at least one real check (its CI, or the pr-title workflow), so internalChecksAsSuccess is off: automerge waits for those checks.",
       "matchUpdateTypes": [
         "digest",
         "pinDigest"
@@ -595,7 +595,7 @@
       "commitMessageExtra": "from {{currentValue}} to {{newValue}} ({{updateType}})"
     },
     {
-      "description": "mbologna/.github reusable workflows: already age-gated by that repo's own Renovate run, so no stability window; automerge on green CI, no reviewer. 1-minute floor (not 0 days) ensures Renovate posts a stability check on every branch. timestamp-optional because github-digest SHAs carry no releaseTimestamp. commitMessageExtra includes newDigestShort so each PR title is unique (without it Renovate disables automerge on later PRs with the same title). MUST be placed after the github-actions digest rule so its commitMessageExtra wins. Weekly (Saturday or Sunday), and updateNotScheduled false: .github gets commits most days, and Renovate otherwise rebased every consumer's open pin PR after each of them, which was half of all builds on Renovate branches; now the branch moves only on the schedule days. An urgent workflow fix needs a manual merge in the repos that need it. Where the maintenance group applies (every repository but infra; see that rule) these updates ride in its PR instead, so this group only takes effect in infra.",
+      "description": "mbologna/.github reusable workflows: already age-gated by that repo's own Renovate run, so no stability window; automerge on green CI, no reviewer. 1-minute floor (not 0 days) for the lookup, and timestamp-optional because the main branch ref has no dated release to age against; its digest branches get no stability status (the digest branch rule at the end). commitMessageExtra includes newDigestShort so each PR title is unique (without it Renovate disables automerge on later PRs with the same title). MUST be placed after the github-actions digest rule so its commitMessageExtra wins. Weekly (Saturday or Sunday), and updateNotScheduled false: .github gets commits most days, and Renovate otherwise rebased every consumer's open pin PR after each of them, which was half of all builds on Renovate branches; now the branch moves only on the schedule days. An urgent workflow fix needs a manual merge in the repos that need it. Where the maintenance group applies (every repository but infra; see that rule) these updates ride in its PR instead, so this group only takes effect in infra.",
       "matchManagers": [
         "github-actions"
       ],
@@ -1336,6 +1336,17 @@
       ]
     },
     {
+      "description": "Lock file maintenance of uv.lock and pdm.lock (pep621) and of pip-compile locks: no minimumReleaseAge. Renovate passes its age to npm and Poetry only; uv takes the 7 days from [tool.uv] exclude-newer and pip-compile from the --exclude-newer in the lock's header (the lock file automerge rule above), so here the age did nothing but run Renovate's branch check on a refresh that has no release date. With timestamp-optional that check logged 'Some upgrade(s) did not have a releaseTimestamp', which every dashboard listed as a repository problem after each weekend's refresh (2026-12); with timestamp-required it would hold the refresh for good. Renovate merges the lockFileMaintenance object, and its 7 days, again before the package rules' second pass, so a rule is what clears it.",
+      "matchManagers": [
+        "pep621",
+        "pip-compile"
+      ],
+      "matchUpdateTypes": [
+        "lockFileMaintenance"
+      ],
+      "minimumReleaseAge": null
+    },
+    {
       "description": "mbologna/ci-templates GitLab CI components: my own code, reviewed and age-gated in that project, so like mbologna/.github they skip the stability window, majors included, and automerge in one weekly MR per project. The 1-minute floor and timestamp-optional for the same reasons as the .github rule.",
       "matchDepNames": [
         "mbologna/ci-templates"
@@ -1435,6 +1446,17 @@
         "registry.opensuse.org/opensuse/leap"
       ],
       "allowedVersions": "<42"
+    },
+    {
+      "description": "Digest and pinDigest updates in their branch: no minimumReleaseAge, so Renovate's branch check leaves them alone. Their gate already ran at the lookup (the digest rules above), and an update that has not passed it never reaches a branch (internalChecksFilter strict). A digest update carries no releaseTimestamp into its branch (Renovate 44 and 45 alike), so the branch check could only hold it for good (timestamp-required) or let it through with 'Some upgrade(s) did not have a releaseTimestamp', which every dashboard listed as a repository problem whenever a digest branch was processed: the weekly mbologna/.github pin, the Docker base images group (2026-12). Renovate sets isDigest and isPinDigest only when it turns an update into a branch, not during the lookup, so this rule leaves the lookup gates alone. Last, so no preset rule sets the age again; a repository rule that gives digest updates a minimumReleaseAge brings the warning back.",
+      "matchUpdateTypes": [
+        "digest",
+        "pinDigest"
+      ],
+      "matchJsonata": [
+        "isDigest = true or isPinDigest = true"
+      ],
+      "minimumReleaseAge": null
     }
   ],
   "automerge": true
