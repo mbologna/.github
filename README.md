@@ -220,9 +220,18 @@ release its tag matches, and keeps the update out of every branch until it
 passes. The branch then gets no `minimumReleaseAge` (the last package rule),
 so Renovate neither holds it for good nor logs "Some upgrade(s) did not have
 a releaseTimestamp", which the Dependency Dashboard lists as a repository
-problem. uv and pip-compile lock refreshes take their 7 days from the
-package manager (`exclude-newer`) and get no `minimumReleaseAge` either. npm
-and Poetry refreshes keep it, because Renovate passes it to them.
+problem. Lock refreshes get no `minimumReleaseAge` either: each package
+manager holds them to releases at least 7 days old. uv and pip-compile use
+`exclude-newer`. npm and Poetry use the preset's `npm` and `poetry` objects
+(`minimumReleaseAgePackageManagerSync` with a 7-day
+`minimumReleaseAgePackageManager`), which Renovate passes as
+`npm install --before` and `POETRY_SOLVER_MIN_RELEASE_AGE`. An npm refresh
+that hits a release younger than that fails instead of retrying without
+`--before`. The same 7 days are what every other npm lock file update now
+gets as `--before`: before, it was the first update's own gate (14 days for
+a minor, 30 for a major), and npm retried with no cutoff when another update
+in the branch was newer. An own package younger than 7 days lowers it to the
+package's 1 minute, and the PR says so. The gates themselves don't change.
 
 A dependency built from a GitHub branch, pinned to a commit, uses
 `custom.github-commits` rather than `git-refs`. Each commit becomes a dated
