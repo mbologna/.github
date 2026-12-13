@@ -112,16 +112,24 @@
       "enabled": false
     }
   },
+  "npm": {
+    "description": "npm lock files take only releases at least 7 days old. With minimumReleaseAgePackageManagerSync (experimental), Renovate passes npm install --before=<now minus minimumReleaseAgePackageManager> on every lock file it regenerates, including lock file maintenance, which has no minimumReleaseAge of its own (so no branch check without a release date, see the lock file age rule) and is not retried without --before when a release is too new: the refresh fails instead of taking it. A regular update's lookup gates are unchanged (patch 7 days, minor 14, major 30, own packages 1 minute); only its --before changes, from the first update's own gate to these 7 days, lowered to an own package's 1 minute while that release is younger (npm has no per-package exclude, and the PR says so), and none for a security fix. Before, an update newer than the first update's gate failed --before and npm retried with no cutoff at all. An .npmrc with min-release-age (npm >= 11.10) still replaces --before, as before, and Renovate now also ages npm updates against it. Both options are read per package manager only: Renovate ignores them in packageRules and lockFileMaintenance.",
+    "minimumReleaseAgePackageManagerSync": true,
+    "minimumReleaseAgePackageManager": "7 days"
+  },
+  "poetry": {
+    "description": "Poetry lock files take only releases at least 7 days old: the same two options as npm, which Renovate passes as POETRY_SOLVER_MIN_RELEASE_AGE (raised to poetry.toml's solver.min-release-age if that is longer), including lock file maintenance, which has no minimumReleaseAge of its own. No repository used Poetry on 2026-12-13.",
+    "minimumReleaseAgePackageManagerSync": true,
+    "minimumReleaseAgePackageManager": "7 days"
+  },
   "lockFileMaintenance": {
-    "description": "Weekly refresh (Saturday or Sunday, like the weekly groups) of every lock file to the newest versions the ranges allow, transitive ones included. Renovate hands minimumReleaseAge to two package managers: npm install --before=<now minus 7 days> and Poetry's POETRY_SOLVER_MIN_RELEASE_AGE, so npm and Poetry lock files take only releases at least 7 days old. uv.lock honours [tool.uv] exclude-newer (the uv consumers set 7 days). Those automerge (the lock file rule below); every other lock file takes whatever is newest: cargo, bundler and the rest get no lock refresh (the lock file rule at the end turns it off). timestamp-optional because the refresh has no release timestamp, so with the default its branch would stay pending; npm and Poetry keep the age (it is the one they are given) and with it Renovate's branch check, while uv and pip-compile refreshes drop both (the lock file age rule after the lock file automerge rule).",
+    "description": "Weekly refresh (Saturday or Sunday, like the weekly groups) of every lock file to the newest versions the ranges allow, transitive ones included. Every refresh that runs holds to releases at least 7 days old through its package manager: npm install --before=<now minus 7 days> and Poetry's POETRY_SOLVER_MIN_RELEASE_AGE, from the npm and poetry objects' 7-day minimumReleaseAgePackageManager, uv.lock through [tool.uv] exclude-newer (the uv consumers set 7 days), pip-compile through --exclude-newer in the lock's header. Those automerge (the lock file rule below); every other lock file takes whatever is newest: cargo, bundler and the rest get no lock refresh (the lock file rule at the end turns it off). No minimumReleaseAge here (the lock file age rule clears it): a refresh has no release date, so Renovate's branch check could only hold it for good (timestamp-required) or log 'Some upgrade(s) did not have a releaseTimestamp' as a repository problem on every dashboard (timestamp-optional, until 2026-12).",
     "enabled": true,
     "commitMessageAction": "maintain",
     "commitMessageTopic": "lock files",
     "schedule": [
       "* * * * 0,6"
-    ],
-    "minimumReleaseAge": "7 days",
-    "minimumReleaseAgeBehaviour": "timestamp-optional"
+    ]
   },
   "customDatasources": {
     "dockerhub-suffix": {
@@ -1319,7 +1327,7 @@
       "commitMessageExtra": "from {{currentValue}} to {{newValue}} ({{updateType}})"
     },
     {
-      "description": "Lock file maintenance automerges where the package manager holds the refresh to releases at least 7 days old: npm (install --before), Poetry (POETRY_SOLVER_MIN_RELEASE_AGE), uv.lock under pep621, whose consumers all set [tool.uv] exclude-newer = \"7 days\", and pip-compile, whose lock Renovate regenerates with the command in its header, so a repository that enables the pip-compile manager compiles with uv pip compile --exclude-newer P7D. A repository whose lock lacks that setting must add it before relying on this rule. Composer, cargo, bundler and the rest take whatever is newest, so their lock refresh is off (the rule at the end).",
+      "description": "Lock file maintenance automerges where the package manager holds the refresh to releases at least 7 days old: npm (install --before) and Poetry (POETRY_SOLVER_MIN_RELEASE_AGE), from the npm and poetry objects, uv.lock under pep621, whose consumers all set [tool.uv] exclude-newer = \"7 days\", and pip-compile, whose lock Renovate regenerates with the command in its header, so a repository that enables the pip-compile manager compiles with uv pip compile --exclude-newer P7D. A repository whose lock lacks that setting must add it before relying on this rule. Composer, cargo, bundler and the rest take whatever is newest, so their lock refresh is off (the rule at the end).",
       "matchManagers": [
         "npm",
         "poetry",
@@ -1336,11 +1344,7 @@
       ]
     },
     {
-      "description": "Lock file maintenance of uv.lock and pdm.lock (pep621) and of pip-compile locks: no minimumReleaseAge. Renovate passes its age to npm and Poetry only; uv takes the 7 days from [tool.uv] exclude-newer and pip-compile from the --exclude-newer in the lock's header (the lock file automerge rule above), so here the age did nothing but run Renovate's branch check on a refresh that has no release date. With timestamp-optional that check logged 'Some upgrade(s) did not have a releaseTimestamp', which every dashboard listed as a repository problem after each weekend's refresh (2026-12); with timestamp-required it would hold the refresh for good. Renovate merges the lockFileMaintenance object, and its 7 days, again before the package rules' second pass, so a rule is what clears it.",
-      "matchManagers": [
-        "pep621",
-        "pip-compile"
-      ],
+      "description": "Lock file maintenance: no minimumReleaseAge, for every package manager. A refresh has no release date, so Renovate's branch check could only hold it for good (timestamp-required) or let it through with 'Some upgrade(s) did not have a releaseTimestamp', which every dashboard listed as a repository problem after each weekend's refresh (2026-12). The 7 days come from the package managers instead: uv from [tool.uv] exclude-newer, pip-compile from the --exclude-newer in the lock's header, npm and Poetry from minimumReleaseAgePackageManager (the npm and poetry objects), which Renovate passes to them as --before and POETRY_SOLVER_MIN_RELEASE_AGE when minimumReleaseAge is empty. The lockFileMaintenance object sets no age either; this rule also clears one a repository sets at its top level.",
       "matchUpdateTypes": [
         "lockFileMaintenance"
       ],
