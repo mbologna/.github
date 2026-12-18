@@ -174,9 +174,11 @@ window sets its own `automergeSchedule` and `platformAutomerge: false`.
 
 Each repository gets at most one weekly maintenance PR, `chore(deps): update
 dependencies (maintenance)`, with every patch, minor and digest update that
-has no group of its own. Renovate applies package rules in order and the last
-`groupName` wins, so the order of the rules in the preset is the precedence,
-lowest first:
+has no group of its own. A group commit lists each of its updates in the
+body, one line each (`- <package> from <old> to <new>`, digests marked
+`(digest)`), which auto-release reads for the release notes. Renovate applies
+package rules in order and the last `groupName` wins, so the order of the
+rules in the preset is the precedence, lowest first:
 
 | Order | Rule | Effect |
 |---|---|---|
