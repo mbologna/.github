@@ -1143,7 +1143,7 @@
       "versionCompatibility": null
     },
     {
-      "description": "My own builds: anything published under my mbologna namespace, on the hosts where that namespace is mine (Docker Hub, which short names such as mbologna/x also mean, GitHub and its ghcr.io registry, GitLab and its registry, Codeberg). An own build, not an external release, so no stability wait (1 minute, not 0 days: 0 days normalises to null, no stability status is posted and automerge blocks forever). The names are anchored to the owner position: mbologna anywhere in a name (another account's ghcr.io/x/mbologna/y, a GitLab subgroup, quay.io/mbologna, where the namespace isn't mine) would let someone else's package skip the wait. timestamp-optional because some of these lookups have no dates: ghcr.io and registry.gitlab.com list tags without them, and only infra dates its own images, through GitHub's Packages API and GitLab's registry API (its own custom datasources, which the hosted Renovate app can't use). Elsewhere a missing date would hold an own build for good. The anchored names are what make this safe: only my accounts can publish under them.",
+      "description": "My own builds: anything published under my mbologna namespace, on the hosts where that namespace is mine (Docker Hub, which short names such as mbologna/x also mean, GitHub and its ghcr.io registry, GitLab and its registry). An own build, not an external release, so no stability wait (1 minute, not 0 days: 0 days normalises to null, no stability status is posted and automerge blocks forever). The names are anchored to the owner position: mbologna anywhere in a name (another account's ghcr.io/x/mbologna/y, a GitLab subgroup, quay.io/mbologna, where the namespace isn't mine) would let someone else's package skip the wait. timestamp-optional because some of these lookups have no dates: ghcr.io and registry.gitlab.com list tags without them, and only infra dates its own images, through GitHub's Packages API and GitLab's registry API (its own custom datasources, which the hosted Renovate app can't use). Elsewhere a missing date would hold an own build for good. The anchored names are what make this safe: only my accounts can publish under them.",
       "matchPackageNames": [
         "mbologna/**",
         "docker.io/mbologna/**",
@@ -1151,10 +1151,8 @@
         "registry.gitlab.com/mbologna/**",
         "github.com/mbologna/**",
         "gitlab.com/mbologna/**",
-        "codeberg.org/mbologna/**",
         "https://github.com/mbologna/**",
-        "https://gitlab.com/mbologna/**",
-        "https://codeberg.org/mbologna/**"
+        "https://gitlab.com/mbologna/**"
       ],
       "minimumReleaseAge": "1 minute",
       "minimumReleaseAgeBehaviour": "timestamp-optional"
@@ -1332,10 +1330,8 @@
         "!registry.gitlab.com/mbologna/**",
         "!github.com/mbologna/**",
         "!gitlab.com/mbologna/**",
-        "!codeberg.org/mbologna/**",
         "!https://github.com/mbologna/**",
-        "!https://gitlab.com/mbologna/**",
-        "!https://codeberg.org/mbologna/**"
+        "!https://gitlab.com/mbologna/**"
       ],
       "groupName": "Docker base images"
     },
