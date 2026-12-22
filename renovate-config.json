@@ -521,6 +521,24 @@
       "commitMessageExtra": "from {{currentValue}} to {{newValue}} ({{updateType}})"
     },
     {
+      "description": "CircleCI job images (.circleci/config.yml), the same docker/ title as the rule above. Without it Renovate's default title ('update <full image> Docker tag to vX') is too long for the commit check's 72 characters and isn't the from/to form its 100-character allowance and image-cve-alert read (a commitlint-config bump stayed red from 2026-12-19). Docker images only: the circleci manager also updates orbs.",
+      "matchManagers": [
+        "circleci"
+      ],
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor",
+        "patch",
+        "pin",
+        "digest"
+      ],
+      "commitMessageTopic": "docker/{{replace '.+/' '' depName}}",
+      "commitMessageExtra": "from {{currentValue}} to {{newValue}} ({{updateType}})"
+    },
+    {
       "description": "npm: add npm/ prefix, use resolved versions not constraint strings, include update type; dedupe lock file after each update",
       "matchManagers": [
         "npm"
