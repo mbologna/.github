@@ -176,7 +176,11 @@ Each repository gets at most one weekly maintenance PR, `chore(deps): update
 dependencies (maintenance)`, with every patch, minor and digest update that
 has no group of its own. A group commit lists each of its updates in the
 body, one line each (`- <package> from <old> to <new>`, digests marked
-`(digest)`), which auto-release reads for the release notes. Renovate applies
+`(digest)`), which auto-release reads for the release notes. A line for build
+or CI tooling (pre-commit hooks, GitHub Actions, the copier template, CircleCI
+and GitLab CI images and includes) ends ` [tooling]`, one for a dev dependency
+` [dev]`: in one weekly group the package name alone cannot tell a hook from a
+library, and auto-release leaves both out of the notes. Renovate applies
 package rules in order and the last `groupName` wins, so the order of the
 rules in the preset is the precedence, lowest first:
 
