@@ -45,7 +45,7 @@ on:
         type: string
         default: ""
       base_image_pattern:
-        description: Extended regex; matching Dockerfile lines go into every release's notes
+        description: Extended regex; matching Dockerfile lines go into a release's notes when they changed
         required: false
         type: string
         default: ""
@@ -66,6 +66,18 @@ on:
           Shell command, run in the checkout, printing the pinned upstream
           version as SemVer build metadata: up2.15.3 makes the next tag
           v1.4.0+up2.15.3, and a change in it releases (VERSIONING.md)
+        required: false
+        type: string
+        default: ""
+      release_days:
+        description: >-
+          Weekdays (UTC, date +%a names separated by spaces or commas, e.g.
+          Mon) a scheduled or manual release may be cut on; on other days the
+          run releases nothing. Empty means Mon in a private repository, whose
+          Actions minutes are metered (a manual run there releases only on
+          Monday), and every day in a public one. The security release of a
+          push is never limited. A manual run whose workflow_dispatch has a
+          force input that is true releases on any day.
         required: false
         type: string
         default: ""
@@ -125,6 +137,8 @@ jobs:
           AUTO_RELEASE_DISPATCH_WORKFLOW: ${{ inputs.dispatch_workflow || github.workflow_ref }}
           # Empty means unset to auto-release: plain vX.Y.Z tags.
           AUTO_RELEASE_METADATA_CMD: ${{ inputs.metadata_command }}
+          AUTO_RELEASE_RELEASE_DAYS: ${{ inputs.release_days || (github.event.repository.private && 'Mon' || '') }}
+          AUTO_RELEASE_FORCE: ${{ github.event.inputs.force == 'true' }}
           GITHUB_TOKEN: ${{ github.token }}
           # Git reads the token from this step's environment for its fetch from origin,
           # so the checkout stores no credentials in .git/config.
