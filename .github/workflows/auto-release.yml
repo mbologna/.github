@@ -110,7 +110,7 @@ jobs:
     # would make every caller that doesn't grant it fail at startup on its next
     # pin bump; inheriting it instead confines the failure to the dispatch.
     container:
-      image: ghcr.io/mbologna/auto-release:3.0.0@sha256:1061129e704308d3f04920ad6a724a97524fda4bba3c95ca3a44a40c2126d960
+      image: ghcr.io/mbologna/auto-release:3.1.0@sha256:6a7ca0e70c5865dcef18a58a0771f2ef78c75ae9e73a0b2c18b6d80c1dd084f9
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -235,7 +235,7 @@ jobs:
     permissions:
       contents: read
     container:
-      image: ghcr.io/mbologna/auto-release:3.0.0@sha256:1061129e704308d3f04920ad6a724a97524fda4bba3c95ca3a44a40c2126d960
+      image: ghcr.io/mbologna/auto-release:3.1.0@sha256:6a7ca0e70c5865dcef18a58a0771f2ef78c75ae9e73a0b2c18b6d80c1dd084f9
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
