@@ -27,6 +27,15 @@ on:
         required: false
         type: string
         default: ""
+      pip_audit_ignore:
+        description: >-
+          Advisory IDs (GHSA or CVE, separated by spaces) the dependency audit
+          skips: only one with no fixed release yet, in code the project
+          doesn't use, with the reason in a comment next to the input. Drop
+          it once Renovate brings the fix.
+        required: false
+        type: string
+        default: ""
       pip_audit_version:
         description: >-
           pip-audit version for the dependency audit. Renovate tracks this
@@ -145,10 +154,13 @@ jobs:
       - name: Audit dependencies
         env:
           PIP_AUDIT_VERSION: ${{ inputs.pip_audit_version }}
+          PIP_AUDIT_IGNORE: ${{ inputs.pip_audit_ignore }}
         run: |
           set -o pipefail
+          ignore=()
+          for id in $PIP_AUDIT_IGNORE; do ignore+=(--ignore-vuln "$id"); done
           uv export --frozen --no-dev --no-emit-project --no-hashes --format requirements-txt |
-            uvx "pip-audit==${PIP_AUDIT_VERSION}" -r /dev/stdin --no-deps --disable-pip
+            uvx "pip-audit==${PIP_AUDIT_VERSION}" -r /dev/stdin --no-deps --disable-pip "${ignore[@]}"
 
       # The coverage gate: pytest-cov fails the run below --cov-fail-under,
       # and without the flag it reads fail_under from the coverage config
