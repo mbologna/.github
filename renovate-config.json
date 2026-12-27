@@ -6,7 +6,7 @@
     "automergeStrategy merge-commit: the commits CI linted (commits.yml) land as they are, with their signatures, and the merge commit (Merge pull request #N …) is skipped by commitlint and auto-release. A squash commit took the PR title and description instead (never linted, the body unwrapped, a Co-authored-by trailer for renovate[bot]), and a rebase rewrote every commit unsigned. The rulesets allow only merge commits; GitLab ignores this setting and uses each project's merge method (merge commits too), and Forgejo (infra) defaults to merge commits.",
     "prHourlyLimit 0 with prConcurrentLimit and branchConcurrentLimit 20: Renovate's default of 2 PRs an hour parked updates under Rate-Limited, or pushed them as PR-less branches, while the queue was half empty; the concurrent limits already bound open PRs.",
     "Weekly groups open on Saturday or Sunday (UTC), so they merge before the Monday 06:00 UTC auto-release run that releases them. They used to open on Monday or Tuesday, after that run, so every batch waited 7 to 9 days for its release. Two days rather than one morning: the hosted GitHub app visits a quiet repository irregularly and missed a 9-hour Monday window for weeks (mail2apprise, 2026-11). The monthly manual lock file refresh keeps its own days.",
-    "postUpdateOptions gomodTidy and gomodUpdateImportPaths are top level, not in the gomod rule: a grouped branch takes its config from its first upgrade, so a maintenance group led by an action (actions/setup-go) skipped go mod tidy and kept the old versions' sums in go.sum, and go-ci's go mod tidy -diff failed (agent-history-viewer#37, 2026-12-05; #12 before the rule). Without gomodTidy Renovate only edits go.mod and adds the new sums. postUpdateOptions is mergeable, so a rule's options add to these; both only act on gomod files. gomodUpdateImportPaths rewrites imports on a /vN major; a major that changes the module's domain (github.com/charmbracelet to charm.land) still needs a person.",
+    "postUpdateOptions gomodTidy, gomodUpdateImportPaths and npmDedupe are top level, not in the gomod and npm rules: a grouped branch takes its config from its first upgrade, so a maintenance group led by an action (actions/setup-go) skipped go mod tidy and kept the old versions' sums in go.sum, and go-ci's go mod tidy -diff failed (agent-history-viewer#37, 2026-12-05; #12 before the rule). Without gomodTidy Renovate only edits go.mod and adds the new sums. npmDedupe sat in the npm rule the same way, so a group led by a non-npm update, and every npm lock file maintenance, skipped it; Renovate runs it as npm install --prefer-dedupe, the same command that carries the --before cutoff, so it adds no newer release. postUpdateOptions is mergeable, so a rule's options add to these; the gomod options only act on gomod files, npmDedupe only on npm lock files. gomodUpdateImportPaths rewrites imports on a /vN major; a major that changes the module's domain (github.com/charmbracelet to charm.land) still needs a person.",
     "Commit wording is a contract: image-cve-alert fast-tracks CVE fixes by parsing infra's Renovate titles and dashboard lines ('update docker/<name> from <old> to <new> (<type>)', 'update helm/<chart> ...', and owner/repo topics such as k3s-io/k3s for Go binaries). It checks <old> against the running version before it acts. Keep each topic, 'from <old> to <new>' and the update type: dropping any of them, or an owner from a topic, silently stops every expedite. A repository whose commitlint caps headers at 72 lets these headers run to 100 instead (a linuxserver tag takes one to 93), as infra's commitlint.config.mjs does; it must not shorten the wording.",
     "Group commit bodies: a group commit is titled after its group ('update dependencies (maintenance)'), so commitBody lists each update on a line of its own, '- <package> from <old> to <new>', digests as 'from <old digest> to <new digest> (digest)'. auto-release reads those lines for the release notes (it leaves the digest lines out, like digest commits, and the lines marked ' [tooling]' (managers pre-commit, github-actions, copier, circleci, gitlabci, gitlabci-include) or ' [dev]' (dev dependency types), which ship nothing to a user), and commitlint-config lets them run to 100 columns, since a long package name cannot be rewrapped. Only groups get a body: a single update's title already says it.",
     "PR table: Renovate's default columns plus Released, the date of the release the update moves to, from the same datasource the age gate reads (a dash where the source has none). It never changes once the PR is open, so Renovate does not rewrite PR bodies run after run; a days-old count would. Not Mend's Age badge: it is looked up by datasource on Mend's side, which knows nothing of the custom datasources (mcr-tags, dockerhub-suffix, ...), so it would be blank or wrong there.",
@@ -26,7 +26,8 @@
   "osvVulnerabilityAlerts": true,
   "postUpdateOptions": [
     "gomodTidy",
-    "gomodUpdateImportPaths"
+    "gomodUpdateImportPaths",
+    "npmDedupe"
   ],
   "labels": [
     "dependencies",
@@ -539,7 +540,7 @@
       "commitMessageExtra": "from {{currentValue}} to {{newValue}} ({{updateType}})"
     },
     {
-      "description": "npm: add npm/ prefix, use resolved versions not constraint strings, include update type; dedupe lock file after each update",
+      "description": "npm: add npm/ prefix, use resolved versions not constraint strings, include update type. Its npmDedupe is top level (see the description at the top).",
       "matchManagers": [
         "npm"
       ],
@@ -550,10 +551,7 @@
         "pin"
       ],
       "commitMessageTopic": "npm/{{depName}}",
-      "commitMessageExtra": "from {{currentVersion}} to {{newVersion}} ({{updateType}})",
-      "postUpdateOptions": [
-        "npmDedupe"
-      ]
+      "commitMessageExtra": "from {{currentVersion}} to {{newVersion}} ({{updateType}})"
     },
     {
       "description": "npm engines (package.json engines.node) in the TheLounge packages: a compatibility floor, not a dependency. Renovate raised thelounge-plugin-apprise-push's engines.node from >=18.20.8 to >=24.21.0 (#67) when no code needed it, and `thelounge install` refuses a package whose engines its Node (22) doesn't meet, so no release from 1.3.0 on could be installed. Scoped to these repositories: they are installed into TheLounge's own image, whose Node they can't choose. A person raises the floor when the code needs a newer runtime.",
