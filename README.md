@@ -268,6 +268,15 @@ the self-hosted Renovate runs, and of a weekly lookup-only run on GitHub, whose
 hosted Renovate writes no log. It also reports a dated update still pending 95
 days after its release, longer than any gate.
 
+### Abandoned packages
+
+`abandonments:recommended` (from Renovate's `config:best-practices`) marks a
+package abandoned when its newest release is more than a year old, with
+Renovate's community list of exceptions for libraries that are finished rather
+than dead. The Dependency Dashboard lists them under Abandoned Dependencies.
+It only reports: no PR, gate or schedule changes, and a package whose source
+has no release dates is never flagged.
+
 ## Reusable workflows
 
 Check names (`<caller job> / <job name>`) are what the repositories' rulesets
