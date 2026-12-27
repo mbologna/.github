@@ -787,6 +787,29 @@
       "commitMessageExtra": "from {{currentVersion}} to {{newVersion}} ({{updateType}})"
     },
     {
+      "description": "Indirect Go modules (// indirect in go.mod): Renovate's gomod parser disables them, so they moved only when a direct update happened to require a newer version (16 of agent-history-viewer's 19 requires). Enabled under the usual age gates; their patch, minor and digest updates join the weekly maintenance group, and gomodTidy keeps go.sum in step.",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchDepTypes": [
+        "indirect"
+      ],
+      "enabled": true
+    },
+    {
+      "description": "No majors for indirect Go modules: a Go major is a new module path (/vN) that nothing imports, so go mod tidy drops it and the update never builds.",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchDepTypes": [
+        "indirect"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "enabled": false
+    },
+    {
       "description": "maven: maven/ prefix, use resolved versions, include update type",
       "matchManagers": [
         "maven"
