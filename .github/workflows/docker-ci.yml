@@ -182,10 +182,25 @@ on:
         required: false
         type: string
         default: .github/workflows/
+      commit_check:
+        description: >-
+          Lint every commit of a pull request (commits.yml's Conventional
+          commits check, with commitlint-range from the commitlint-config
+          image) as a step of the job that lints, instead of a Commits
+          workflow of its own: a private repository then pays one job fewer
+          per pull request. Public repositories keep commits.yml, whose check
+          name their rulesets require. Set it on one reusable workflow of the
+          caller, not on python-ci.yml too.
+        required: false
+        type: boolean
+        default: false
     outputs:
       digest:
-        description: Built multi-arch image digest
-        value: ${{ jobs.merge.outputs.digest }}
+        description: >-
+          Built image digest (the multi-arch manifest's, or the single
+          platform image's in a private repository); empty when nothing was
+          pushed
+        value: ${{ jobs.merge.outputs.digest || jobs.single.outputs.digest }}
     secrets:
       DOCKER_USERNAME:
         required: false
@@ -197,9 +212,23 @@ on:
       GCP_SERVICE_ACCOUNT:
         required: false
 
+# A private repository pays for its Actions minutes, a whole one per job, and
+# GitHub Free gives it no rulesets to require check names. There, an image
+# with one platform is linted, built and published by one job, single (Lint
+# and build (linux/amd64)), instead of Lint, Build and Merge multi-arch
+# manifest: a pull request pays one job instead of two, and a release build
+# one instead of three. single runs the same steps as those jobs (YAML
+# anchors), so both paths decide, build, check, tag and scan the same way.
+# The steps that both paths share read the decisions from DOCKER_CI_* env
+# variables: the build and merge jobs set them from the Lint job's outputs,
+# and single's plan step writes them. Public repositories, and images with
+# more than one platform, keep the jobs. A schedule's payload names no
+# repository, so a scheduled run takes the jobs' path, where it builds
+# nothing.
 jobs:
   lint:
     name: Lint
+    if: github.event.repository.private != true || contains(inputs.platforms, 'arm64')
     runs-on: ubuntu-26.04
     permissions:
       contents: read
@@ -212,7 +241,9 @@ jobs:
       # Every later job keys off the build and push outputs, so nothing that
       # expects a pushed digest (merge, scans, signing, tests, cleanup,
       # deploy) runs when nothing was pushed.
-      - name: Decide what to build and push
+      # Shared with the single job (*plan).
+      - &plan
+        name: Decide what to build and push
         id: plan
         env:
           PUBLISH: ${{ inputs.publish }}
@@ -326,13 +357,38 @@ jobs:
             echo "matrix=[${matrix}]"
             echo "private=${private}"
           } >> "$GITHUB_OUTPUT"
+          # The shared steps' decisions (see jobs: above).
+          {
+            echo "DOCKER_CI_BUILD=${build}"
+            echo "DOCKER_CI_PUSH=${push}"
+            echo "DOCKER_CI_PRIVATE=${private}"
+          } >> "$GITHUB_ENV"
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.plan.outputs.lint == 'true'
         with:
           persist-credentials: false
+          # The commit check reads the pull request's history.
+          fetch-depth: ${{ (inputs.commit_check && github.event_name == 'pull_request') && '0' || '1' }}
 
-      - name: Hadolint
+      # commits.yml's check, in this job when the caller sets commit_check:
+      # the same rules (commitlint-config), from its image, over the
+      # history of the checkout instead of the API, so the job needs no
+      # pull-requests permission. It runs as the runner's user because the
+      # stale-tree check writes objects into the checkout's .git.
+      - &commit-check
+        name: Conventional commits
+        if: inputs.commit_check && github.event_name == 'pull_request'
+        env:
+          COMMITLINT_IMAGE: ghcr.io/mbologna/commitlint-config:0.5.1@sha256:a12c8907e9859dcd6799a8e90ea4422fc735380cb9f2b1a0e7ca79805e7f8175
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -v "${PWD}:/repo" -w /repo \
+            "$COMMITLINT_IMAGE" commitlint-range "$BASE" "$HEAD"
+
+      - &hadolint
+        name: Hadolint
         if: steps.plan.outputs.hadolint == 'true'
         uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
         with:
@@ -344,7 +400,8 @@ jobs:
           # unrelated pre-existing warnings don't start failing as a side effect.
           override-error: DL3006,DL3007
 
-      - name: yamllint
+      - &yamllint
+        name: yamllint
         if: steps.plan.outputs.lint == 'true'
         uses: ibiqlik/action-yamllint@2576378a8e339169678f9939646ee3ee325e845c # v3
         with:
@@ -382,23 +439,31 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.lint.outputs.matrix) }}
+        # The fallback only keeps the expression valid when Lint was skipped
+        # (the single job's path), which skips this job too.
+        include: ${{ fromJSON(needs.lint.outputs.matrix || '[{"platform":"linux/amd64","runner":"ubuntu-26.04","cache_scope":"linux-amd64"}]') }}
+    # Read by the steps this job shares with the single job (see jobs: above).
+    env:
+      DOCKER_CI_BUILD: ${{ needs.lint.outputs.build }}
+      DOCKER_CI_PUSH: ${{ needs.lint.outputs.push }}
     steps:
       - name: Nothing to build
-        if: needs.lint.outputs.build != 'true'
+        if: env.DOCKER_CI_BUILD != 'true'
         run: echo "No image to build for this change (see the Lint job's plan step)."
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        if: needs.lint.outputs.build == 'true'
+        if: env.DOCKER_CI_BUILD == 'true'
         with:
           persist-credentials: false
 
-      - name: Set up Docker Buildx
-        if: needs.lint.outputs.build == 'true'
+      - &buildx
+        name: Set up Docker Buildx
+        if: env.DOCKER_CI_BUILD == 'true'
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
-      - name: Login to GHCR
-        if: needs.lint.outputs.push == 'true'
+      - &login-ghcr
+        name: Login to GHCR
+        if: env.DOCKER_CI_PUSH == 'true'
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ghcr.io
@@ -408,9 +473,10 @@ jobs:
       # Where the image came from, which commit, and on a release tag which
       # version: the standard's OCI labels (README, "Container images"),
       # set here so no Dockerfile has to repeat them.
-      - name: Image labels
+      - &labels
+        name: Image labels
         id: labels
-        if: needs.lint.outputs.build == 'true'
+        if: env.DOCKER_CI_BUILD == 'true'
         run: |
           {
             echo 'labels<<EOF'
@@ -422,9 +488,10 @@ jobs:
             echo 'EOF'
           } >> "$GITHUB_OUTPUT"
 
-      - name: Build & Push (by digest)
+      - &build-push
+        name: Build & Push (by digest)
         id: build
-        if: needs.lint.outputs.build == 'true'
+        if: env.DOCKER_CI_BUILD == 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
@@ -435,7 +502,7 @@ jobs:
           # for the image policy check and the smoke test below. Its name is
           # only what docker load calls the image there.
           outputs: |
-            type=image,name=ghcr.io/${{ github.repository_owner }}/${{ inputs.image_name }},push-by-digest=true,name-canonical=true,push=${{ needs.lint.outputs.push }}
+            type=image,name=ghcr.io/${{ github.repository_owner }}/${{ inputs.image_name }},push-by-digest=true,name-canonical=true,push=${{ env.DOCKER_CI_PUSH }}
             type=oci,dest=${{ runner.temp }}/image-oci,tar=false,name=smoke.local/${{ inputs.image_name }}:${{ matrix.cache_scope }}
           # Scoped per image: a repository may call this workflow once per image.
           cache-from: type=gha,scope=${{ inputs.image_name }}-${{ matrix.cache_scope }}
@@ -454,8 +521,9 @@ jobs:
       # request fails here, and a release build that fails never reaches the
       # merge job, so no tag points at it. Reads the layers and the config
       # from the OCI layout; nothing in the image runs.
-      - name: Image policy
-        if: needs.lint.outputs.build == 'true'
+      - &image-policy
+        name: Image policy
+        if: env.DOCKER_CI_BUILD == 'true'
         shell: sh {0}
         env:
           IMAGE_POLICY_LAYOUT: ${{ runner.temp }}/image-oci
@@ -625,9 +693,10 @@ jobs:
 
       # Loads the image this job just built, from the OCI layout, into the
       # runner's Docker for the smoke and integration tests below.
-      - name: Load the image
+      - &load
+        name: Load the image
         if: >-
-          needs.lint.outputs.build == 'true' &&
+          env.DOCKER_CI_BUILD == 'true' &&
           (inputs.smoke_cmd != 'none' || inputs.enable_integration_test)
         env:
           LAYOUT: ${{ runner.temp }}/image-oci
@@ -656,8 +725,9 @@ jobs:
       # fails here, on the pull request and before a release is tagged,
       # instead of at deploy time. A failure stops the job before the digest
       # is exported, so the merge job never tags it.
-      - name: Smoke test
-        if: needs.lint.outputs.build == 'true' && inputs.smoke_cmd != 'none'
+      - &smoke
+        name: Smoke test
+        if: env.DOCKER_CI_BUILD == 'true' && inputs.smoke_cmd != 'none'
         env:
           IMAGE_REF: smoke.local/${{ inputs.image_name }}:${{ matrix.cache_scope }}
           SMOKE_CMD: ${{ inputs.smoke_cmd }}
@@ -693,14 +763,17 @@ jobs:
       # get it too and a release that fails it is never tagged. Each platform
       # tests its own image on its native runner, so an arm64-only break
       # (a wrong-arch download, a missing library) fails too.
-      - name: Integration test
-        if: needs.lint.outputs.build == 'true' && inputs.enable_integration_test
+      - &integration
+        name: Integration test
+        if: env.DOCKER_CI_BUILD == 'true' && inputs.enable_integration_test
         env:
           IMAGE_REF: smoke.local/${{ inputs.image_name }}:${{ matrix.cache_scope }}
         run: bash scripts/integration-test.sh
 
-      - name: Export digest
-        if: needs.lint.outputs.push == 'true'
+      # The single job's merge steps read the digest from here too.
+      - &export-digest
+        name: Export digest
+        if: env.DOCKER_CI_PUSH == 'true'
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
         run: |
@@ -708,7 +781,7 @@ jobs:
           touch "/tmp/digests/${DIGEST#sha256:}"
 
       - name: Upload digest artifact
-        if: needs.lint.outputs.push == 'true'
+        if: env.DOCKER_CI_PUSH == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: digest-${{ inputs.image_name }}-${{ matrix.cache_scope }}
@@ -728,6 +801,10 @@ jobs:
       attestations: write
     outputs:
       digest: ${{ steps.merge.outputs.digest }}
+    # Read by the steps this job shares with the single job (see jobs: above).
+    env:
+      DOCKER_CI_PUSH: ${{ needs.lint.outputs.push }}
+      DOCKER_CI_PRIVATE: ${{ needs.lint.outputs.private }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -739,8 +816,10 @@ jobs:
       # default branch (and metadata-action's own handling of semver tags).
       # Release tags may carry build metadata (v5.2.0+up3.6), which does not
       # order them.
-      - name: Choose the tag rules
+      - &tag-rules
+        name: Choose the tag rules
         id: rules
+        if: env.DOCKER_CI_PUSH == 'true'
         env:
           PUBLISH: ${{ inputs.publish }}
           # Git reads the token from this step's environment for git ls-remote origin,
@@ -791,8 +870,9 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
-      - name: Login to Docker Hub
-        if: inputs.push_to_dockerhub
+      - &login-dockerhub
+        name: Login to Docker Hub
+        if: env.DOCKER_CI_PUSH == 'true' && inputs.push_to_dockerhub
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           username: ${{ secrets.DOCKER_USERNAME }}
@@ -805,9 +885,10 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Read the version from the image
+      - &version
+        name: Read the version from the image
         id: version
-        if: inputs.version_command != ''
+        if: env.DOCKER_CI_PUSH == 'true' && inputs.version_command != ''
         working-directory: /tmp/digests
         env:
           IMAGE: ghcr.io/${{ github.repository_owner }}/${{ inputs.image_name }}
@@ -829,8 +910,10 @@ jobs:
           echo "version=${version}" >> "$GITHUB_OUTPUT"
           echo "major=${version%%.*}" >> "$GITHUB_OUTPUT"
 
-      - name: List image names
+      - &image-names
+        name: List image names
         id: images
+        if: env.DOCKER_CI_PUSH == 'true'
         env:
           OWNER: ${{ github.repository_owner }}
           NAMES: ${{ inputs.image_name }},${{ inputs.legacy_image_names }}
@@ -848,8 +931,10 @@ jobs:
             echo 'EOF'
           } >> "$GITHUB_OUTPUT"
 
-      - name: Docker metadata
+      - &meta
+        name: Docker metadata
         id: meta
+        if: env.DOCKER_CI_PUSH == 'true'
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
         with:
           images: ${{ steps.images.outputs.list }}
@@ -863,8 +948,12 @@ jobs:
             ${{ steps.version.outputs.major && format('type=raw,value={0},enable={1}', steps.version.outputs.major, steps.rules.outputs.version) || '' }}
             ${{ inputs.extra_tags }}
 
-      - name: Create multi-arch manifest and push tags
+      # With one platform (the single job) there is one digest, and this
+      # tags that image as it is.
+      - &create
+        name: Create multi-arch manifest and push tags
         id: merge
+        if: env.DOCKER_CI_PUSH == 'true'
         working-directory: /tmp/digests
         env:
           IMAGE: ghcr.io/${{ github.repository_owner }}/${{ inputs.image_name }}
@@ -883,8 +972,10 @@ jobs:
       # Retried once: the action downloads syft from github.com first, and a 504
       # there failed the job after the tags were already pushed, skipping the
       # scans, signing and release (thelounge-digest, 2026-10-26).
-      - name: Generate SBOM
+      - &sbom
+        name: Generate SBOM
         id: sbom
+        if: env.DOCKER_CI_PUSH == 'true'
         continue-on-error: true
         uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0
         with:
@@ -892,11 +983,13 @@ jobs:
           format: cyclonedx-json
           artifact-name: sbom-${{ inputs.image_name }}.cyclonedx.json
 
-      - name: Wait before retrying the SBOM
+      - &sbom-wait
+        name: Wait before retrying the SBOM
         if: steps.sbom.outcome == 'failure'
         run: sleep 30
 
-      - name: Generate SBOM (retry)
+      - &sbom-retry
+        name: Generate SBOM (retry)
         if: steps.sbom.outcome == 'failure'
         uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0
         with:
@@ -907,25 +1000,25 @@ jobs:
       # A private repository pays for its Actions minutes, a whole one per
       # job, and has no rulesets to require the scan-trivy and cleanup check
       # names: there the scan and the cleanup are the next steps of this job
-      # instead of two jobs of their own. The steps are shared with those
-      # jobs (YAML anchors, defined here because they come first), so both
-      # paths scan and clean up the same way. Public repositories keep the
-      # jobs: their names are required checks.
+      # (or of the single job) instead of two jobs of their own. The steps
+      # are shared with those jobs (YAML anchors, defined here because they
+      # come first), so both paths scan and clean up the same way. Public
+      # repositories keep the jobs: their names are required checks.
       # A private repository on GitHub Free has no code scanning to take the
       # SARIF: there the report is a table in the job summary.
       - &trivy
         name: Run Trivy
         id: trivy
         # SHARED_STEPS_JOB: set by the jobs that alias these steps
-        if: env.SHARED_STEPS_JOB == 'scan-trivy' || needs.lint.outputs.private == 'true'
+        if: env.SHARED_STEPS_JOB == 'scan-trivy' || (env.DOCKER_CI_PUSH == 'true' && env.DOCKER_CI_PRIVATE == 'true')
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         env:
           TRIVY_USERNAME: ${{ github.actor }}
           TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
         with:
           image-ref: ghcr.io/${{ github.repository_owner }}/${{ inputs.image_name }}@${{ env.IMAGE_DIGEST }}
-          format: ${{ needs.lint.outputs.private == 'true' && 'table' || 'sarif' }}
-          output: ${{ needs.lint.outputs.private == 'true' && 'trivy-results.txt' || 'trivy-results.sarif' }}
+          format: ${{ env.DOCKER_CI_PRIVATE == 'true' && 'table' || 'sarif' }}
+          output: ${{ env.DOCKER_CI_PRIVATE == 'true' && 'trivy-results.txt' || 'trivy-results.sarif' }}
           # The filter of the whole pipeline (auto-release's base-image check,
           # GitLab's release scan): fixable HIGH and CRITICAL findings only.
           # A report, not a gate: no exit-code.
@@ -949,7 +1042,7 @@ jobs:
       # in a private repository, after this job's own scan step succeeded.
       - &cleanup
         name: Delete untagged and old versions
-        if: env.SHARED_STEPS_JOB == 'cleanup' || needs.lint.outputs.private == 'true'
+        if: env.SHARED_STEPS_JOB == 'cleanup' || (env.DOCKER_CI_PUSH == 'true' && env.DOCKER_CI_PRIVATE == 'true')
         uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1.3.0
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
@@ -1132,10 +1225,9 @@ jobs:
   cleanup:
     name: Cleanup old package versions
     runs-on: ubuntu-26.04
-    # lint only for the shared step's condition; always() below ignores it
-    needs: [lint, scan-trivy, sign]
+    needs: [scan-trivy, sign]
     # scan-trivy runs only in a public repository; a private one cleans up
-    # in the merge job.
+    # in the merge job, or in the single job.
     if: |
       always() &&
       needs.scan-trivy.result == 'success'
@@ -1146,13 +1238,73 @@ jobs:
     steps:
       - *cleanup
 
-  # Runs this commit's sha-* image on Cloud Run, only when the merge job
-  # pushed one on the default branch: a docs- or CI-only push that skip_paths
-  # left unbuilt deploys nothing.
+  # A private repository's image with one platform: the Lint, Build and
+  # Merge multi-arch manifest jobs' steps in one job (see jobs: above), in
+  # their order. The plan step writes the DOCKER_CI_* variables the shared
+  # steps read; the merge steps take the digest the build step exported to
+  # /tmp/digests, with no artifact in between.
+  single:
+    name: Lint and build (linux/amd64)
+    if: github.event.repository.private == true && !contains(inputs.platforms, 'arm64')
+    runs-on: ubuntu-26.04
+    # The Lint, Build and Merge jobs' permissions together.
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    # The shared build steps read matrix.platform and matrix.cache_scope.
+    strategy:
+      matrix:
+        include:
+          - platform: linux/amd64
+            cache_scope: linux-amd64
+    outputs:
+      digest: ${{ steps.merge.outputs.digest }}
+    steps:
+      - *plan
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: steps.plan.outputs.lint == 'true' || env.DOCKER_CI_BUILD == 'true'
+        with:
+          persist-credentials: false
+          fetch-depth: ${{ (inputs.commit_check && github.event_name == 'pull_request') && '0' || '1' }}
+
+      - *commit-check
+      - *hadolint
+      - *yamllint
+      - *buildx
+      - *login-ghcr
+      - *labels
+      - *build-push
+      - *image-policy
+      - *load
+      - *smoke
+      - *integration
+      - *export-digest
+      - *tag-rules
+      - *login-dockerhub
+      - *version
+      - *image-names
+      - *meta
+      - *create
+      - *sbom
+      - *sbom-wait
+      - *sbom-retry
+      - *trivy
+      - *trivy-summary
+      - *cleanup
+
+  # Runs this commit's sha-* image on Cloud Run, only when the merge job (or
+  # the single job) pushed one on the default branch: a docs- or CI-only push
+  # that skip_paths left unbuilt deploys nothing. One of the two is always
+  # skipped, hence !cancelled().
   deploy:
-    needs: merge
+    needs: [merge, single]
     if: >-
-      inputs.deploy_type != '' && needs.merge.outputs.digest != '' &&
+      !cancelled() &&
+      (needs.merge.result == 'success' || needs.single.result == 'success') &&
+      inputs.deploy_type != '' && (needs.merge.outputs.digest || needs.single.outputs.digest) != '' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     permissions:
@@ -1161,7 +1313,7 @@ jobs:
     uses: ./.github/workflows/gcp-deploy.yml
     with:
       image_name: ${{ inputs.image_name }}
-      image_digest: ${{ needs.merge.outputs.digest }}
+      image_digest: ${{ needs.merge.outputs.digest || needs.single.outputs.digest }}
       deploy_type: ${{ inputs.deploy_type }}
       deploy_name: ${{ inputs.deploy_name || inputs.image_name }}
       region: ${{ inputs.region }}

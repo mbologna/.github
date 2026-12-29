@@ -12,6 +12,10 @@ name: Commits
 # that reached main without a pull request (it can't block one); it then
 # skips the push of a pull request's merge, whose commits the pull request
 # already checked, since every job costs a private repository a minute.
+# For the same reason a private repository can drop its commits.yml and set
+# commit_check on python-ci.yml or docker-ci.yml, which run the same rules
+# (commitlint-range from the commitlint-config image) as a step of a job the
+# pull request runs anyway.
 #
 # The action is pinned like any other: a rule change reaches the callers once
 # this pin moves, and then theirs.
