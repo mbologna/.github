@@ -1,4 +1,15 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>mbologna/.github//renovate-config.json"]
+  "extends": ["github>mbologna/.github//renovate-config.json"],
+  "customManagers": [
+    {
+      "description": "The commitlint-config image that python-ci.yml and docker-ci.yml run for their commit_check input (COMMITLINT_IMAGE: in a run step's env, which the github-actions manager doesn't read). Tag and digest move together, like commits.yml's pin of the same release's action.",
+      "customType": "regex",
+      "managerFilePatterns": ["/(^|/)\\.github/workflows/[^/]+\\.ya?ml$/"],
+      "matchStrings": [
+        "COMMITLINT_IMAGE:\\s*(?<depName>ghcr\\.io/mbologna/commitlint-config):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "docker"
+    }
+  ]
 }

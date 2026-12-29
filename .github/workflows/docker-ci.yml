@@ -182,6 +182,18 @@ on:
         required: false
         type: string
         default: .github/workflows/
+      commit_check:
+        description: >-
+          Lint every commit of a pull request (commits.yml's Conventional
+          commits check, with commitlint-range from the commitlint-config
+          image) as a step of the job that lints, instead of a Commits
+          workflow of its own: a private repository then pays one job fewer
+          per pull request. Public repositories keep commits.yml, whose check
+          name their rulesets require. Set it on one reusable workflow of the
+          caller, not on python-ci.yml too.
+        required: false
+        type: boolean
+        default: false
     outputs:
       digest:
         description: >-
@@ -356,6 +368,24 @@ jobs:
         if: steps.plan.outputs.lint == 'true'
         with:
           persist-credentials: false
+          # The commit check reads the pull request's history.
+          fetch-depth: ${{ (inputs.commit_check && github.event_name == 'pull_request') && '0' || '1' }}
+
+      # commits.yml's check, in this job when the caller sets commit_check:
+      # the same rules (commitlint-config), from its image, over the
+      # history of the checkout instead of the API, so the job needs no
+      # pull-requests permission. It runs as the runner's user because the
+      # stale-tree check writes objects into the checkout's .git.
+      - &commit-check
+        name: Conventional commits
+        if: inputs.commit_check && github.event_name == 'pull_request'
+        env:
+          COMMITLINT_IMAGE: ghcr.io/mbologna/commitlint-config:0.5.1@sha256:a12c8907e9859dcd6799a8e90ea4422fc735380cb9f2b1a0e7ca79805e7f8175
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -v "${PWD}:/repo" -w /repo \
+            "$COMMITLINT_IMAGE" commitlint-range "$BASE" "$HEAD"
 
       - &hadolint
         name: Hadolint
@@ -1238,7 +1268,9 @@ jobs:
         if: steps.plan.outputs.lint == 'true' || env.DOCKER_CI_BUILD == 'true'
         with:
           persist-credentials: false
+          fetch-depth: ${{ (inputs.commit_check && github.event_name == 'pull_request') && '0' || '1' }}
 
+      - *commit-check
       - *hadolint
       - *yamllint
       - *buildx

@@ -83,7 +83,11 @@ jobs:
 
 plus a `commits.yml` that calls `commits.yml` on `pull_request`. Every
 public repository's ruleset allows only merge commits and requires
-`commits / Conventional commits`.
+`commits / Conventional commits`. A private repository, which has no
+rulesets and pays a minute per job, sets `commit_check: true` on
+`python-ci.yml` (or on `docker-ci.yml` when it has no Python job) instead
+and drops its `commits.yml`: the same check then runs as a step of a job
+the pull request runs anyway.
 
 ## Container images
 
@@ -356,6 +360,7 @@ versions.) `smoke_cmd` decides what runs:
 | `platforms` | `linux/amd64,linux/arm64` | Platforms to build, each on a native runner; `linux/amd64` is required |
 | `enable_integration_test` | `false` | Run `scripts/integration-test.sh` in each platform's build job, on pull requests too, with `IMAGE_REF` naming the image just built |
 | `yamllint_paths` | `.github/workflows/` | Paths for yamllint |
+| `commit_check` | `false` | On pull requests, lint every commit as [commits.yml](#commitsyml) does, as a step of `Lint` (or `Lint and build (linux/amd64)`) instead of a workflow of its own; for a private repository with no `python-ci.yml` job |
 | `deploy_type` | empty | `service` or `job`: deploy the image just pushed, by digest, to Cloud Run after a push or manual run on the default branch that pushed an image; empty deploys nothing |
 | `deploy_name` | `image_name` | Cloud Run service or job |
 | `region` | `us-central1` | Cloud Run region |
@@ -436,7 +441,11 @@ pip-audit on the locked runtime dependencies:
 uv only, with `uv sync --locked`, so a stale `uv.lock` fails. Inputs:
 `python_version` (default `3.15`; callers set the Python their Dockerfile
 ships), `coverage_fail_under`, `enable_codecov` (default `true`),
-`pip_audit_version` (tracked by Renovate; callers leave it).
+`pip_audit_version` (tracked by Renovate; callers leave it), `commit_check`
+(default `false`: on pull requests, lint every commit as
+[commits.yml](#commitsyml) does, as the first step of `Test` or `Lint and
+test`, so a private repository can drop its `commits.yml` and pay one job
+fewer per pull request).
 
 In a private repository, which pays for its Actions minutes a whole minute
 per job, the two run as one job, `Lint and test`, and `Lint` is skipped. A
@@ -507,6 +516,15 @@ and body lines (Renovate's `update … from … to … (<type>)` headers up to
 more than the caller grants, so a caller grants both. It replaced `pr-title.yml` on 2026-11-18;
 since 2026-11-19 every forge merges with a merge commit, so the linted
 commits are the ones that land.
+
+`python-ci.yml` and `docker-ci.yml` run the same check as a step when the
+caller sets `commit_check: true`, for a private repository that would
+otherwise pay a whole minute for this job on every pull request. The step
+runs `commitlint-range` from the
+[commitlint-config](https://github.com/mbologna/commitlint-config) image,
+the GitLab commits job's, over the pull request's history in a full
+checkout, so its job needs only `contents: read`. The image's tag and
+digest are tracked by this repository's own `renovate.json`.
 
 ### Branch protection and break-glass
 
