@@ -301,8 +301,20 @@ repositories), a build job with nothing to build is skipped there rather than
 run empty, which would bill a minute. For the same reason a private release
 build scans with Trivy and cleans up GHCR as the last steps of the merge job
 (`Merge multi-arch manifest`), not in `Security Scan (trivy)` and `Cleanup old
-package versions`: two jobs fewer per release. Public repositories keep those
-jobs, whose names their rulesets require.
+package versions`: two jobs fewer per release. A private image with one
+platform (`platforms: linux/amd64`) goes further: one job, `Lint and build
+(linux/amd64)`, runs the `Lint`, `Build (linux/amd64)` and `Merge multi-arch
+manifest` jobs' steps in order (the same steps, through YAML anchors), so a
+pull request that builds pays one job instead of two, and a release build one
+instead of three. Its merge steps tag the image the build step pushed by
+digest, as the merge job would, with no digest artifact in between. Public
+repositories keep those jobs, whose names their rulesets require, and so do
+images with more than one platform.
+
+hadolint runs when the pull request or push changed the Dockerfile or
+`.hadolint.yaml`, and whenever the compare API can't list the changed files
+(release tags, manual runs, a new branch, a force-push); yamllint runs on
+every pull request and branch push.
 
 The smoke test runs each platform's image right after the image policy
 check, loaded from the same OCI layout, with no network and a 120-second
@@ -348,7 +360,8 @@ versions.) `smoke_cmd` decides what runs:
 | `deploy_name` | `image_name` | Cloud Run service or job |
 | `region` | `us-central1` | Cloud Run region |
 
-Output: `digest`, the multi-arch digest (empty when nothing was pushed).
+Output: `digest`, the multi-arch digest, or the image's digest from `Lint
+and build (linux/amd64)` (empty when nothing was pushed).
 
 ### auto-release.yml
 
