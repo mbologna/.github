@@ -1337,7 +1337,7 @@
       "groupName": "python"
     },
     {
-      "description": "Third-party base-image digests (Dockerfile, compose and GitLab CI job image rebuilds of python, buildpack-deps, leap, docker/dockerfile, ...): one PR per rebuild wave instead of one per image. Not weekly: a rebuild often carries OS security fixes, and its merge is the push on which auto-release's security strategy compares the old and new base images with Trivy and releases at once when fixable HIGH/CRITICAL CVEs are gone, so holding it would delay CVE fixes by up to a week. A merge builds nothing by itself: images are built when a release ships. Own images (mbologna/) are left out: they are own builds, not upstream rebuilds. After the maintenance group, so it wins and keeps its unscheduled, per-wave PRs.",
+      "description": "Third-party base-image digests (Dockerfile, compose and GitLab CI job image rebuilds of python, buildpack-deps, leap, docker/dockerfile, ...): one PR per rebuild wave instead of one per image. Not weekly: a rebuild often carries OS security fixes, and its merge is the push on which auto-release's security strategy compares the old and new base images with Trivy and releases at once when fixable HIGH/CRITICAL CVEs are gone, so holding it would delay CVE fixes by up to a week. A merge builds nothing by itself: images are built when a release ships. Own images (mbologna/) are left out: they are own builds, not upstream rebuilds. After the maintenance group, so it wins; it sets its own schedule (at any time) because a groupName alone left the maintenance group's weekend schedule on it, holding rebuilds for the weekend after all.",
       "matchManagers": [
         "dockerfile",
         "docker-compose",
@@ -1356,7 +1356,10 @@
         "!https://github.com/mbologna/**",
         "!https://gitlab.com/mbologna/**"
       ],
-      "groupName": "Docker base images"
+      "groupName": "Docker base images",
+      "schedule": [
+        "at any time"
+      ]
     },
     {
       "description": "Copier templates (python-app-template): one PR per template update, never the maintenance group's. Inside a group branch copier update never ran: 26 grouped PRs in 7 repositories (2026-11) only appended Renovate's '#copier updated' line to .copier-answers.yml, and Renovate reports nothing when copier leaves the answers file unchanged. Alone it updates the files (toggl-insights #48). After the groups above, so it wins. The title has the preset's from/to/type form, which commitlint-config's Renovate header rule accepts; the default named the whole git URL and had no from version (92 characters).",
