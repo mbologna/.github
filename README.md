@@ -171,8 +171,11 @@ Each rule in [`renovate-config.json`](renovate-config.json) carries a
 | Everything else | At any time, once its age gate passes |
 
 Automerge has no schedule (`automergeSchedule: at any time`): the forge
-merges a PR as soon as its required checks pass. A repository with a merge
-window sets its own `automergeSchedule` and `platformAutomerge: false`.
+merges a PR as soon as its required checks pass, where it can (a public
+GitHub repository with auto-merge allowed). Otherwise Renovate merges it on
+its next visit after the checks pass: GitHub Free has no auto-merge for
+private repositories. A repository with a merge window sets its own
+`automergeSchedule` and `platformAutomerge: false`.
 
 ### Groups
 
@@ -209,9 +212,13 @@ PR is one group on one branch (`renovate/maintenance`). A rule that turned
 rule. A repository rule with its own `groupName` comes after the preset's and
 wins.
 
-The maintenance branch is rebuilt only on the schedule days
-(`updateNotScheduled: false`), so a release published midweek doesn't restart
-its CI before the weekend.
+The maintenance branch opens only on the schedule days. Once open, it stays
+in play all week (`updateNotScheduled: true`): with `false`, Renovate skipped
+the branch outside the schedule before its automerge check, so a PR that
+went green late on Sunday waited a week where the forge couldn't merge it.
+`rebaseWhen: conflicted` keeps a push to main from rebasing it; a midweek
+release in the group still rebuilds it. infra keeps `false` on its
+`mbologna/.github` pin branch.
 
 ### Age gates and releases with no date
 
