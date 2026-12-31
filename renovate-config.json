@@ -1298,7 +1298,7 @@
       ]
     },
     {
-      "description": "One maintenance PR a week per repository: every patch, minor and digest update that has no group of its own below, opened on Saturday or Sunday so it merges before Monday's release run (auto-release turns runtime changes into a maintenance release). It replaces the weekly groups above (GitHub Actions, the mbologna/.github pin, non-major PyPI and npm, uv, OpenTofu, dev tooling, Terraform providers, pre-commit hooks, Helm charts), which were up to eight weekly PRs and pipelines per repository; members that must move together (uv's PyPI package, build backend and setup-uv input) still do, on one branch. Placed after them, so it wins. What stays out: the hugo and python groups and the Docker base images group, placed after this rule so they win (a repository adds its own pins to the hugo group; a language version or a base-image rebuild gets its own PR and its own green CI; a rebuild is not held for the weekend because its merge is what releases a CVE fix); majors, which keep one PR each (the major rules at the end set groupName null or leave them ungrouped); security fixes, whose vulnerabilityAlerts block is applied last with groupName null and no schedule; lock file maintenance, always its own branch. Every update in it automerges (no manual reviews since 2026-12-10), so it is one group with one branch, renovate/maintenance. updateNotScheduled false: the branch is only rebuilt on the schedule days, so an update released on a Tuesday doesn't restart the PR's CI until the weekend. Not infra, which merges one PR per app in its own window and keeps the narrower groups.",
+      "description": "One maintenance PR a week per repository: every patch, minor and digest update that has no group of its own below, opened on Saturday or Sunday so it merges before Monday's release run (auto-release turns runtime changes into a maintenance release). It replaces the weekly groups above (GitHub Actions, the mbologna/.github pin, non-major PyPI and npm, uv, OpenTofu, dev tooling, Terraform providers, pre-commit hooks, Helm charts), which were up to eight weekly PRs and pipelines per repository; members that must move together (uv's PyPI package, build backend and setup-uv input) still do, on one branch. Placed after them, so it wins. What stays out: the hugo and python groups and the Docker base images group, placed after this rule so they win (a repository adds its own pins to the hugo group; a language version or a base-image rebuild gets its own PR and its own green CI; a rebuild is not held for the weekend because its merge is what releases a CVE fix); majors, which keep one PR each (the major rules at the end set groupName null or leave them ungrouped); security fixes, whose vulnerabilityAlerts block is applied last with groupName null and no schedule; lock file maintenance, always its own branch. Every update in it automerges (no manual reviews since 2026-12-10), so it is one group with one branch, renovate/maintenance. updateNotScheduled true: with false, Renovate skips an open branch outside the schedule before it checks automerge, so a PR that went green late on Sunday waited a week where the forge can't merge it (private repositories on GitHub Free, a repository without auto-merge, platformAutomerge false); seven such PRs sat green from 2026-12-27. The branch still opens only on the schedule days, and rebaseWhen conflicted keeps a push to main from rebasing it; outside them an open PR is rebuilt only when a newer version lands in the group, and merged on Renovate's next visit once green. It also overrides the mbologna/.github rule's false wherever this group applies. Not infra, which merges one PR per app in its own window and keeps the narrower groups.",
       "matchRepositories": [
         "!mbologna/infra"
       ],
@@ -1312,7 +1312,7 @@
       "schedule": [
         "* * * * 0,6"
       ],
-      "updateNotScheduled": false
+      "updateNotScheduled": true
     },
     {
       "description": "Hugo: one PR for all pins (workflow inputs, reusable workflow defaults, actions-hugo). Patches and minors automerge after their age gate: the caller's pull-request check (an Actions workflow or a CircleCI job) builds the site with the new version and checks it before merge, which catches what a release could break (a minor's template or default changes included). MUST come after the regex and github-actions rules above so its title wins. After the maintenance group, so it wins: a repository can add its own pins to the group (Dart Sass, in a Hugo site), and they must stay on Hugo's branch.",
@@ -1337,7 +1337,7 @@
       "groupName": "python"
     },
     {
-      "description": "Third-party base-image digests (Dockerfile, compose and GitLab CI job image rebuilds of python, buildpack-deps, leap, docker/dockerfile, ...): one PR per rebuild wave instead of one per image. Not weekly: a rebuild often carries OS security fixes, and its merge is the push on which auto-release's security strategy compares the old and new base images with Trivy and releases at once when fixable HIGH/CRITICAL CVEs are gone, so holding it would delay CVE fixes by up to a week. A merge builds nothing by itself: images are built when a release ships. Own images (mbologna/) are left out: they are own builds, not upstream rebuilds. After the maintenance group, so it wins and keeps its unscheduled, per-wave PRs.",
+      "description": "Third-party base-image digests (Dockerfile, compose and GitLab CI job image rebuilds of python, buildpack-deps, leap, docker/dockerfile, ...): one PR per rebuild wave instead of one per image. Not weekly: a rebuild often carries OS security fixes, and its merge is the push on which auto-release's security strategy compares the old and new base images with Trivy and releases at once when fixable HIGH/CRITICAL CVEs are gone, so holding it would delay CVE fixes by up to a week. A merge builds nothing by itself: images are built when a release ships. Own images (mbologna/) are left out: they are own builds, not upstream rebuilds. After the maintenance group, so it wins; it sets its own schedule (at any time) because a groupName alone left the maintenance group's weekend schedule on it, holding rebuilds for the weekend after all.",
       "matchManagers": [
         "dockerfile",
         "docker-compose",
@@ -1356,7 +1356,10 @@
         "!https://github.com/mbologna/**",
         "!https://gitlab.com/mbologna/**"
       ],
-      "groupName": "Docker base images"
+      "groupName": "Docker base images",
+      "schedule": [
+        "at any time"
+      ]
     },
     {
       "description": "Copier templates (python-app-template): one PR per template update, never the maintenance group's. Inside a group branch copier update never ran: 26 grouped PRs in 7 repositories (2026-11) only appended Renovate's '#copier updated' line to .copier-answers.yml, and Renovate reports nothing when copier leaves the answers file unchanged. Alone it updates the files (toggl-insights #48). After the groups above, so it wins. The title has the preset's from/to/type form, which commitlint-config's Renovate header rule accepts; the default named the whole git URL and had no from version (92 characters).",
