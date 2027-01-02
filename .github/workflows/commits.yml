@@ -37,4 +37,4 @@ jobs:
       contents: read
       pull-requests: read
     steps:
-      - uses: mbologna/commitlint-config@3178551c001871337f3e72b25e8d53d3022db552 # v0.5.1
+      - uses: mbologna/commitlint-config@334a5833531cfdd6f105eea799efc1ba84d7b7e1 # v0.5.2
