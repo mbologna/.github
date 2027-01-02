@@ -99,7 +99,7 @@ jobs:
           # Pinned, so the tool that enforces the callers' exclude-newer cooldown
           # is age-gated too (Renovate tracks this input against astral-sh/uv
           # releases); unpinned, setup-uv took the newest uv, a day old.
-          version: "0.13.17"
+          version: "0.14.0"
           python-version: ${{ inputs.python_version }}
 
       # Fail on a uv.lock that no longer matches pyproject.toml instead of
@@ -135,7 +135,7 @@ jobs:
       - name: Conventional commits
         if: inputs.commit_check && github.event_name == 'pull_request'
         env:
-          COMMITLINT_IMAGE: ghcr.io/mbologna/commitlint-config:0.5.1@sha256:a12c8907e9859dcd6799a8e90ea4422fc735380cb9f2b1a0e7ca79805e7f8175
+          COMMITLINT_IMAGE: ghcr.io/mbologna/commitlint-config:0.5.2@sha256:9dbb5e0755d86d6fb9a5447b6b4c47b63733fa450869ec1199117e5afcba9b07
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
@@ -161,7 +161,7 @@ jobs:
           # Pinned, so the tool that enforces the callers' exclude-newer cooldown
           # is age-gated too (Renovate tracks this input against astral-sh/uv
           # releases); unpinned, setup-uv took the newest uv, a day old.
-          version: "0.13.17"
+          version: "0.14.0"
           python-version: ${{ inputs.python_version }}
 
       - name: Install dependencies
@@ -216,6 +216,6 @@ jobs:
 
       - name: Upload coverage to Codecov
         if: inputs.enable_codecov
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7
         with:
           files: coverage.xml
