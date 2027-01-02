@@ -380,7 +380,7 @@ jobs:
         name: Conventional commits
         if: inputs.commit_check && github.event_name == 'pull_request'
         env:
-          COMMITLINT_IMAGE: ghcr.io/mbologna/commitlint-config:0.5.2@sha256:9dbb5e0755d86d6fb9a5447b6b4c47b63733fa450869ec1199117e5afcba9b07
+          COMMITLINT_IMAGE: ghcr.io/mbologna/commitlint-config:0.5.3@sha256:7962d40452a97a25d2934f72a466e19e0a798643e3d36850ab7d524cbc4f619a
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
